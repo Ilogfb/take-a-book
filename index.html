@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Take a Book (TAB)</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0b3d91" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="TAB" />
+  <style>
+    :root { --azul: #0b3d91; --gris: #f4f6fa; --texto: #1d2433; --verde: #1f8a4c; --ambar: #b7791f; --rojo: #b42318; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--gris); color: var(--texto); }
+    header { background: var(--azul); color: #fff; padding: 1rem 1.5rem; padding-top: calc(1rem + env(safe-area-inset-top)); }
+    header h1 { margin: 0; font-size: 1.4rem; }
+    header small { opacity: .85; }
+    main { max-width: 720px; margin: 1.5rem auto; padding: 0 1rem; }
+    .card { background: #fff; border-radius: 10px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 1rem; }
+    label { display: block; margin: .8rem 0 .3rem; font-weight: 600; }
+    input { width: 100%; padding: .7rem; font-size: 1rem; border: 1px solid #c8cfdd; border-radius: 6px; }
+    button { background: var(--azul); color: #fff; border: 0; border-radius: 6px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; margin-top: .9rem; }
+    button.secundario { background: #e4e8f0; color: var(--texto); }
+    .msg { margin-top: 1rem; color: var(--rojo); }
+    .ok { color: var(--verde); }
+    .oculto { display: none; }
+    .barra { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .libro { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .7rem 0; border-bottom: 1px solid #eef1f7; }
+    .libro:last-child { border-bottom: 0; }
+    .libro b { display: block; }
+    .libro small { color: #5b6478; }
+    .estado { font-size: .8rem; font-weight: 700; padding: .2rem .6rem; border-radius: 999px; background: #eef1f7; white-space: nowrap; }
+    .estado.disponible { color: var(--verde); background: #e3f4ea; }
+    .estado.prestado { color: var(--ambar); background: #fbf0dc; }
+    .estado.reparacion, .estado.baja { color: var(--rojo); background: #fbe5e3; }
+    #btn-instalar { margin-top: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Take a Book (TAB)</h1>
+    <small>Préstamo de libros · Laboratorio de Logística ITRSO UTEC</small>
+  </header>
+
+  <main>
+    <section id="pantalla-login" class="card">
+      <h2>Ingresá con tu correo institucional</h2>
+      <p>Usá tu correo <b>@utec.edu.uy</b> o <b>@estudiantes.utec.edu.uy</b>. Te enviamos un código de acceso.</p>
+
+      <form id="form-correo">
+        <label for="correo">Correo institucional</label>
+        <input id="correo" type="email" autocomplete="email" required placeholder="nombre@estudiantes.utec.edu.uy" />
+        <button type="submit">Enviarme el código</button>
+      </form>
+
+      <form id="form-codigo" class="oculto">
+        <label for="codigo">Código recibido por correo</label>
+        <input id="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required placeholder="Código" />
+        <button type="submit">Ingresar</button>
+        <button type="button" id="btn-otro" class="secundario">Usar otro correo</button>
+      </form>
+
+      <p id="error" class="msg"></p>
+      <p id="info" class="ok"></p>
+    </section>
+
+    <section id="pantalla-app" class="oculto">
+      <div class="card barra">
+        <div>Hola, <b id="nombre"></b> · <small id="rol"></small></div>
+        <div>
+          <button id="btn-instalar" class="oculto">Instalar app</button>
+          <button id="btn-salir" class="secundario">Salir</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="barra">
+          <h2 style="margin:0">Libros</h2>
+          <input id="filtro" type="search" placeholder="Buscar por título, autor o código" style="max-width:280px" />
+        </div>
+        <div id="lista-libros"><p>Cargando…</p></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // La clave publicable es segura en el navegador: la seguridad la dan las políticas RLS.
+    const SUPABASE_URL = 'https://toduzrdkqfnmwrxwccqf.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_ZpRdSs3IM5EfItZNj8cDIQ_QTmlLFm6';
+    const DOMINIOS = ['@utec.edu.uy', '@estudiantes.utec.edu.uy'];
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const $ = (id) => document.getElementById(id);
+    let libros = [];
+    let correoActual = '';
+
+    function mostrarError(t) { $('error').textContent = t || ''; }
+    function mostrarInfo(t) { $('info').textContent = t || ''; }
+
+    // ---------- Login por código ----------
+    $('form-correo').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      mostrarError(''); mostrarInfo('');
+      const correo = $('correo').value.trim().toLowerCase();
+      if (!DOMINIOS.some((d) => correo.endsWith(d))) {
+        return mostrarError('Usá tu correo institucional de UTEC.');
+      }
+      const { error } = await db.auth.signInWithOtp({ email: correo, options: { shouldCreateUser: true } });
+      if (error) return mostrarError('No se pudo enviar el código: ' + error.message);
+      correoActual = correo;
+      $('form-correo').classList.add('oculto');
+      $('form-codigo').classList.remove('oculto');
+      mostrarInfo('Te enviamos un código a ' + correo + '. Revisá también spam.');
+    });
+
+    $('form-codigo').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      mostrarError('');
+      const { error } = await db.auth.verifyOtp({ email: correoActual, token: $('codigo').value.trim(), type: 'email' });
+      if (error) mostrarError('Código incorrecto o vencido.');
+    });
+
+    $('btn-otro').addEventListener('click', () => {
+      $('form-codigo').classList.add('oculto');
+      $('form-correo').classList.remove('oculto');
+      mostrarError(''); mostrarInfo('');
+    });
+
+    $('btn-salir').addEventListener('click', () => db.auth.signOut());
+
+    // ---------- Sesión y datos ----------
+    async function mostrarSesion(session) {
+      if (!session) {
+        $('pantalla-app').classList.add('oculto');
+        $('pantalla-login').classList.remove('oculto');
+        return;
+      }
+      const { data: perfil, error } = await db.from('perfiles').select('nombre, rol, email').eq('id', session.user.id).single();
+      if (error || !perfil) {
+        mostrarError('No se pudo cargar tu perfil. Contactá a la secretaría de carrera.');
+        await db.auth.signOut();
+        return;
+      }
+      $('nombre').textContent = perfil.nombre || perfil.email;
+      $('rol').textContent = perfil.rol;
+      $('pantalla-login').classList.add('oculto');
+      $('pantalla-app').classList.remove('oculto');
+      cargarLibros();
+    }
+
+    async function cargarLibros() {
+      const { data, error } = await db.from('libros').select('codigo, titulo, autor, estado').order('titulo');
+      if (error) { $('lista-libros').innerHTML = '<p class="msg">No se pudieron cargar los libros.</p>'; return; }
+      libros = data;
+      pintarLibros();
+    }
+
+    function pintarLibros() {
+      const q = $('filtro').value.trim().toLowerCase();
+      const lista = libros.filter((l) => [l.codigo, l.titulo, l.autor].some((v) => (v || '').toLowerCase().includes(q)));
+      const cont = $('lista-libros');
+      cont.innerHTML = '';
+      if (!lista.length) { cont.innerHTML = '<p>No hay libros para mostrar.</p>'; return; }
+      for (const l of lista) {
+        const fila = document.createElement('div');
+        fila.className = 'libro';
+        const info = document.createElement('div');
+        const t = document.createElement('b'); t.textContent = l.titulo;
+        const s = document.createElement('small'); s.textContent = [l.autor, l.codigo].filter(Boolean).join(' · ');
+        info.append(t, s);
+        const est = document.createElement('span');
+        est.className = 'estado ' + l.estado;
+        est.textContent = l.estado;
+        fila.append(info, est);
+        cont.append(fila);
+      }
+    }
+    $('filtro').addEventListener('input', pintarLibros);
+
+    db.auth.onAuthStateChange((_evento, session) => mostrarSesion(session));
+
+    // ---------- PWA ----------
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+    let promptInstalar;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      promptInstalar = e;
+      $('btn-instalar').classList.remove('oculto');
+    });
+    $('btn-instalar').addEventListener('click', async () => {
+      if (!promptInstalar) return;
+      promptInstalar.prompt();
+      await promptInstalar.userChoice;
+      promptInstalar = null;
+      $('btn-instalar').classList.add('oculto');
+    });
+  </script>
+</body>
+</html>
