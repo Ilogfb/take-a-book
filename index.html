@@ -83,6 +83,21 @@
     .estado.reparacion, .estado.baja, .estado.rechazado { color: var(--rojo); background: var(--rojo-cl); }
     .vacio { text-align: center; padding: 2.5rem 1rem; color: var(--suave); }
 
+    /* vista de lista tipo planilla */
+    .alterna { display: inline-flex; background: #e6eaf2; border-radius: 9px; padding: 3px; }
+    .alterna button { background: none; color: var(--suave); padding: .35rem .85rem; border-radius: 7px; font-size: .88rem; }
+    .alterna button.on { background: #fff; color: var(--azul); box-shadow: var(--sombra); }
+    .planilla { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); overflow: auto; max-height: 72vh; }
+    .planilla table { font-size: .88rem; min-width: 820px; }
+    .planilla th { position: sticky; top: 0; background: #f0f3f9; cursor: pointer; user-select: none; white-space: nowrap; z-index: 1; border-bottom: 2px solid var(--linea); }
+    .planilla th:hover { background: var(--azul-cl); color: var(--azul); }
+    .planilla td { padding: .45rem .5rem; }
+    .planilla tbody tr { cursor: pointer; }
+    .planilla tbody tr:nth-child(even) { background: #fafbfd; }
+    .planilla tbody tr:hover { background: var(--azul-cl); }
+    .planilla td.num { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; color: var(--suave); white-space: nowrap; }
+    .planilla td.tit { font-weight: 600; min-width: 260px; }
+
     /* listas (pedidos, usuarios) */
     .item { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: 1rem 1.1rem; margin-bottom: .7rem; }
     .item h3 { margin: 0 0 .15rem; font-size: 1rem; }
@@ -170,8 +185,11 @@
       <div id="vista-catalogo">
         <div class="stats" id="stats"></div>
         <div class="fila entre" style="margin-bottom:.8rem">
-          <div class="suave" id="contador"></div>
-          <button id="btn-nuevo" class="oculto">+ Agregar libro</button>
+          <div class="fila"><div class="alterna" id="alterna">
+            <button data-m="tarjetas">Tarjetas</button><button data-m="lista">Lista</button></div>
+            <span class="suave" id="contador"></span></div>
+          <div class="fila"><button id="btn-csv" class="sec">Exportar CSV</button>
+          <button id="btn-nuevo" class="oculto">+ Agregar libro</button></div>
         </div>
         <div class="filtros">
           <input id="filtro" type="search" placeholder="Buscar por título, autor o código" />
@@ -382,6 +400,9 @@
         (!q || [l.codigo, l.titulo, l.autor, l.area].some((v) => (v || '').toLowerCase().includes(q))));
       $('contador').textContent = `${lista.length} de ${libros.length} libros`;
       const cont = vaciar($('lista-libros'));
+      cont.className = modoVista === 'lista' ? '' : 'grilla';
+      document.querySelectorAll('#alterna button').forEach((b) => b.classList.toggle('on', b.dataset.m === modoVista));
+      if (modoVista === 'lista' && lista.length) { cont.append(tablaLibros(lista)); return; }
       if (!lista.length) { cont.append(el('div', { class: 'vacio', style: 'grid-column:1/-1' }, 'No hay libros que coincidan con la búsqueda.')); return; }
       for (const l of lista) {
         cont.append(el('button', { class: 'libro', style: `--c:${colorArea(l.area)}`, onclick: () => verLibro(l) },
@@ -391,6 +412,39 @@
           el('div', { class: 'pie' }, el('span', { class: 'cod' }, l.codigo), el('span', { class: `estado ${l.estado}` }, l.estado === 'reparacion' ? 'En reparación' : capital(l.estado)))));
       }
     }
+    // ---------- Vista de lista y exportación ----------
+    let modoVista = 'tarjetas';
+    try { modoVista = localStorage.getItem('tab-vista') === 'lista' ? 'lista' : 'tarjetas'; } catch (e) {}
+    let orden = { campo: 'codigo', asc: true };
+    const COLUMNAS = [['codigo', 'Código'], ['titulo', 'Título'], ['autor', 'Autor'], ['area', 'Área'], ['tipo', 'Tipo'], ['origen', 'Origen'], ['estado', 'Estado']];
+    function tablaLibros(lista) {
+      const ord = [...lista].sort((a, b) => {
+        const r = String(a[orden.campo] || '').localeCompare(String(b[orden.campo] || ''), 'es', { numeric: true, sensitivity: 'base' });
+        return orden.asc ? r : -r;
+      });
+      const cab = el('tr', {}, COLUMNAS.map(([k, t]) => el('th', { onclick: () => { orden = { campo: k, asc: orden.campo === k ? !orden.asc : true }; pintarCatalogo(); } },
+        t + (orden.campo === k ? (orden.asc ? ' ▲' : ' ▼') : ''))));
+      const filas = ord.map((l) => el('tr', { onclick: () => verLibro(l) },
+        el('td', { class: 'num' }, l.codigo), el('td', { class: 'tit' }, l.titulo), el('td', {}, l.autor || '—'),
+        el('td', {}, l.area || '—'), el('td', {}, l.tipo || '—'), el('td', {}, l.origen || '—'),
+        el('td', {}, el('span', { class: `estado ${l.estado}` }, l.estado === 'reparacion' ? 'En reparación' : capital(l.estado)))));
+      return el('div', { class: 'planilla' }, el('table', {}, el('thead', {}, cab), el('tbody', {}, filas)));
+    }
+    document.querySelectorAll('#alterna button').forEach((b) => b.addEventListener('click', () => {
+      modoVista = b.dataset.m;
+      try { localStorage.setItem('tab-vista', modoVista); } catch (e) {}
+      pintarCatalogo();
+    }));
+    $('btn-csv').addEventListener('click', () => {
+      const q = $('filtro').value.trim().toLowerCase(), fa = $('f-area').value, fo = $('f-origen').value;
+      const lista = libros.filter((l) => (!filtroEstado || l.estado === filtroEstado) && (!fa || l.area === fa) && (!fo || l.origen === fo) &&
+        (!q || [l.codigo, l.titulo, l.autor, l.area].some((v) => (v || '').toLowerCase().includes(q))));
+      const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const csv = [COLUMNAS.map(([, t]) => esc(t)).join(';'), ...lista.map((l) => COLUMNAS.map(([k]) => esc(l[k])).join(';'))].join('\r\n');
+      const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+      const a = el('a', { href: url, download: 'libros-TAB.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      aviso(`Exportados ${lista.length} libros.`);
+    });
     ['filtro'].forEach((id) => $(id).addEventListener('input', pintarCatalogo));
     ['f-estado', 'f-area', 'f-origen'].forEach((id) => $(id).addEventListener('change', () => { if (id === 'f-estado') filtroEstado = $('f-estado').value; pintarCatalogo(); }));
 
