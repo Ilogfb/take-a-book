@@ -11,55 +11,142 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="TAB" />
   <style>
-    :root { --azul: #0b3d91; --gris: #f4f6fa; --texto: #1d2433; --verde: #1f8a4c; --ambar: #b7791f; --rojo: #b42318; }
+    :root {
+      --azul: #0b3d91; --azul-osc: #082c69; --azul-cl: #e8eefb; --gris: #f3f5f9; --linea: #e3e7ef;
+      --texto: #1b2333; --suave: #5d6678; --verde: #1b7f46; --verde-cl: #e2f4ea;
+      --ambar: #a86a0a; --ambar-cl: #fcefd6; --rojo: #b42318; --rojo-cl: #fbe4e1;
+      --radio: 12px; --sombra: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: var(--gris); color: var(--texto); }
-    header { background: var(--azul); color: #fff; padding: 1rem 1.5rem; padding-top: calc(1rem + env(safe-area-inset-top)); }
-    header h1 { margin: 0; font-size: 1.4rem; }
-    header small { opacity: .85; }
-    main { max-width: 720px; margin: 1.5rem auto; padding: 0 1rem; }
-    .card { background: #fff; border-radius: 10px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 1rem; }
-    label { display: block; margin: .8rem 0 .3rem; font-weight: 600; }
-    input { width: 100%; padding: .7rem; font-size: 1rem; border: 1px solid #c8cfdd; border-radius: 6px; }
-    button { background: var(--azul); color: #fff; border: 0; border-radius: 6px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; margin-top: .9rem; }
-    button.secundario { background: #e4e8f0; color: var(--texto); }
-    .msg { margin-top: 1rem; color: var(--rojo); }
-    .ok { color: var(--verde); }
-    .oculto { display: none; }
-    .barra { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-    .libro { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .7rem 0; border-bottom: 1px solid #eef1f7; }
-    .libro:last-child { border-bottom: 0; }
-    .libro b { display: block; }
-    .libro small { color: #5b6478; }
-    .estado { font-size: .8rem; font-weight: 700; padding: .2rem .6rem; border-radius: 999px; background: #eef1f7; white-space: nowrap; }
-    .estado.disponible { color: var(--verde); background: #e3f4ea; }
-    .estado.prestado { color: var(--ambar); background: #fbf0dc; }
-    .estado.reparacion, .estado.baja { color: var(--rojo); background: #fbe5e3; }
-    #btn-instalar { margin-top: 0; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--gris); color: var(--texto); line-height: 1.4; }
+    .oculto { display: none !important; }
+    header.top { background: linear-gradient(135deg, var(--azul), var(--azul-osc)); color: #fff; padding: .9rem 1.25rem; padding-top: calc(.9rem + env(safe-area-inset-top)); }
+    .top-in { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .marca { display: flex; align-items: center; gap: .7rem; }
+    .marca img { width: 38px; height: 38px; border-radius: 9px; }
+    .marca h1 { margin: 0; font-size: 1.25rem; letter-spacing: .2px; }
+    .marca small { opacity: .8; display: block; font-size: .78rem; }
+    .usuario { display: flex; align-items: center; gap: .6rem; font-size: .9rem; }
+    .usuario .rol { background: rgba(255,255,255,.18); padding: .15rem .6rem; border-radius: 999px; font-size: .75rem; text-transform: uppercase; letter-spacing: .5px; font-weight: 700; }
+    main { max-width: 1100px; margin: 1.25rem auto 3rem; padding: 0 1rem; }
+    .card { background: #fff; border-radius: var(--radio); padding: 1.25rem; box-shadow: var(--sombra); margin-bottom: 1rem; }
+    h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
+    label { display: block; margin: .8rem 0 .3rem; font-weight: 600; font-size: .92rem; }
+    input, select, textarea { width: 100%; padding: .65rem .75rem; font-size: 1rem; border: 1px solid #c9d0de; border-radius: 8px; background: #fff; color: var(--texto); font-family: inherit; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--azul-cl); border-color: var(--azul); }
+    button { background: var(--azul); color: #fff; border: 0; border-radius: 8px; padding: .6rem 1.05rem; font-size: .95rem; cursor: pointer; font-family: inherit; font-weight: 600; }
+    button:hover { background: var(--azul-osc); }
+    button.sec { background: #e6eaf2; color: var(--texto); } button.sec:hover { background: #d9dfeb; }
+    button.verde { background: var(--verde); } button.rojo { background: var(--rojo); }
+    button.link { background: none; color: var(--azul); padding: .2rem .4rem; } button.link:hover { background: var(--azul-cl); }
+    button:disabled { opacity: .55; cursor: default; }
+    .msg { margin-top: 1rem; color: var(--rojo); } .ok { color: var(--verde); }
+    .fila { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+    .fila.entre { justify-content: space-between; }
+    .suave { color: var(--suave); }
+
+    /* pestañas */
+    .tabs { display: flex; gap: .3rem; overflow-x: auto; margin-bottom: 1rem; border-bottom: 2px solid var(--linea); }
+    .tabs button { background: none; color: var(--suave); border-radius: 8px 8px 0 0; padding: .65rem 1rem; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+    .tabs button:hover { background: var(--azul-cl); color: var(--azul); }
+    .tabs button.activa { color: var(--azul); border-bottom-color: var(--azul); }
+    .tabs .cuenta { background: var(--rojo); color: #fff; border-radius: 999px; font-size: .72rem; padding: .05rem .45rem; margin-left: .35rem; }
+
+    /* estadísticas */
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+    .stat { background: #fff; border-radius: var(--radio); padding: 1rem 1.1rem; box-shadow: var(--sombra); cursor: pointer; border: 2px solid transparent; text-align: left; color: var(--texto); }
+    .stat:hover { background: #fff; border-color: var(--azul-cl); }
+    .stat.sel { border-color: var(--azul); }
+    .stat b { display: block; font-size: 1.9rem; line-height: 1.1; }
+    .stat span { color: var(--suave); font-size: .85rem; font-weight: 500; }
+    .stat.v b { color: var(--verde); } .stat.a b { color: var(--ambar); } .stat.r b { color: var(--rojo); }
+
+    /* filtros */
+    .filtros { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: .6rem; margin-bottom: 1rem; }
+    @media (max-width: 760px) { .filtros { grid-template-columns: 1fr 1fr; } .filtros input { grid-column: 1 / -1; } }
+
+    /* tarjetas de libros */
+    .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .9rem; }
+    .libro { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: 1rem 1.05rem 1rem 1.2rem; cursor: pointer; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: .45rem; text-align: left; border: 0; color: var(--texto); font-weight: 400; }
+    .libro:hover { background: #fff; box-shadow: 0 4px 14px rgba(16,24,40,.14); transform: translateY(-1px); }
+    .libro::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--c, var(--azul)); }
+    .libro .titulo { font-weight: 700; font-size: 1rem; line-height: 1.25; }
+    .libro .autor { color: var(--suave); font-size: .88rem; }
+    .libro .pie { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: .3rem; }
+    .cod { font-family: ui-monospace, Menlo, monospace; font-size: .78rem; color: var(--suave); }
+    .chips { display: flex; gap: .35rem; flex-wrap: wrap; }
+    .chip { font-size: .72rem; padding: .12rem .55rem; border-radius: 999px; background: var(--azul-cl); color: var(--azul); font-weight: 600; }
+    .chip.gris { background: #eceff5; color: var(--suave); }
+    .estado { font-size: .75rem; font-weight: 700; padding: .2rem .65rem; border-radius: 999px; white-space: nowrap; text-transform: capitalize; }
+    .estado.disponible, .estado.aprobado, .estado.devuelto { color: var(--verde); background: var(--verde-cl); }
+    .estado.prestado, .estado.solicitado, .estado.entregado { color: var(--ambar); background: var(--ambar-cl); }
+    .estado.reparacion, .estado.baja, .estado.rechazado { color: var(--rojo); background: var(--rojo-cl); }
+    .vacio { text-align: center; padding: 2.5rem 1rem; color: var(--suave); }
+
+    /* listas (pedidos, usuarios) */
+    .item { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: 1rem 1.1rem; margin-bottom: .7rem; }
+    .item h3 { margin: 0 0 .15rem; font-size: 1rem; }
+    .acciones { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .7rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    th, td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--linea); vertical-align: middle; }
+    th { color: var(--suave); font-size: .78rem; text-transform: uppercase; letter-spacing: .4px; }
+    td select { padding: .35rem .5rem; font-size: .9rem; }
+
+    /* ventana modal */
+    #modal { position: fixed; inset: 0; background: rgba(16,24,40,.55); display: flex; align-items: flex-start; justify-content: center; padding: 3vh .8rem; overflow-y: auto; z-index: 50; }
+    .ventana { background: #fff; border-radius: 14px; width: 100%; max-width: 620px; box-shadow: 0 20px 50px rgba(0,0,0,.3); overflow: hidden; }
+    .ventana header { padding: 1.1rem 1.3rem; border-bottom: 1px solid var(--linea); display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+    .ventana header h2 { font-size: 1.15rem; margin: 0; }
+    .ventana .cuerpo { padding: 1.1rem 1.3rem 1.4rem; }
+    .cerrar { background: none; color: var(--suave); font-size: 1.5rem; padding: 0 .4rem; line-height: 1; } .cerrar:hover { background: var(--gris); }
+    dl.datos { display: grid; grid-template-columns: 110px 1fr; gap: .45rem .8rem; margin: .6rem 0 1rem; }
+    dl.datos dt { color: var(--suave); font-size: .85rem; } dl.datos dd { margin: 0; font-weight: 500; }
+    .bloque { border-top: 1px solid var(--linea); margin-top: 1rem; padding-top: 1rem; }
+    .bloque h4 { margin: 0 0 .5rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .5px; color: var(--suave); }
+    .aviso { background: var(--ambar-cl); color: #6b4308; padding: .6rem .8rem; border-radius: 8px; font-size: .9rem; }
+    .linea-mov { font-size: .88rem; padding: .25rem 0; border-bottom: 1px dashed var(--linea); }
+    .dos { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+
+    #aviso-flotante { position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%); background: var(--texto); color: #fff; padding: .7rem 1.1rem; border-radius: 10px; z-index: 80; box-shadow: 0 6px 20px rgba(0,0,0,.3); max-width: 90vw; }
+    #aviso-flotante.error { background: var(--rojo); }
+    #pantalla-login { max-width: 460px; margin: 2rem auto; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Take a Book (TAB)</h1>
-    <small>Préstamo de libros · Laboratorio de Logística ITRSO UTEC</small>
+  <header class="top">
+    <div class="top-in">
+      <div class="marca">
+        <img src="icons/icon-192.png" alt="" />
+        <div><h1>Take a Book</h1><small>Biblioteca ILOG · Laboratorio de Logística · UTEC</small></div>
+      </div>
+      <div id="usuario" class="usuario oculto">
+        <span>Hola, <b id="nombre"></b></span>
+        <span class="rol" id="rol"></span>
+        <button id="btn-instalar" class="sec oculto">Instalar app</button>
+        <button id="btn-salir" class="sec">Salir</button>
+      </div>
+    </div>
   </header>
 
   <main>
+    <!-- ================= LOGIN ================= -->
     <section id="pantalla-login" class="card">
       <h2>Ingresar</h2>
-      <p>Usá tu correo <b>@utec.edu.uy</b> o <b>@estudiantes.utec.edu.uy</b>. Te enviamos un código de acceso. Si es tu primera vez, la cuenta se crea sola al ingresar.</p>
+      <p class="suave">Usá tu correo <b>@utec.edu.uy</b> o <b>@estudiantes.utec.edu.uy</b>. Te enviamos un código de acceso. Si es tu primera vez, la cuenta se crea sola al ingresar.</p>
 
       <form id="form-correo">
         <label for="correo">Correo institucional</label>
         <input id="correo" type="email" autocomplete="email" required placeholder="nombre@estudiantes.utec.edu.uy" />
-        <button type="submit">Enviarme el código</button>
+        <button type="submit" style="margin-top:.9rem">Enviarme el código</button>
       </form>
 
       <form id="form-codigo" class="oculto">
         <label for="codigo">Código recibido por correo</label>
         <input id="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required placeholder="Código" />
-        <button type="submit">Ingresar</button>
-        <button type="button" id="btn-otro" class="secundario">Usar otro correo</button>
+        <div class="fila" style="margin-top:.9rem">
+          <button type="submit">Ingresar</button>
+          <button type="button" id="btn-otro" class="sec">Usar otro correo</button>
+        </div>
       </form>
 
       <form id="form-clave" class="oculto">
@@ -67,38 +154,45 @@
         <input id="correo-clave" type="email" autocomplete="username" required />
         <label for="clave">Contraseña</label>
         <input id="clave" type="password" autocomplete="current-password" required />
-        <button type="submit">Ingresar</button>
+        <button type="submit" style="margin-top:.9rem">Ingresar</button>
       </form>
 
-      <p><button type="button" id="btn-modo" class="secundario">Ingresar con contraseña</button></p>
-
+      <p><button type="button" id="btn-modo" class="link">Ingresar con contraseña</button></p>
       <p id="error" class="msg"></p>
       <p id="info" class="ok"></p>
     </section>
 
+    <!-- ================= APP ================= -->
     <section id="pantalla-app" class="oculto">
-      <div class="card barra">
-        <div>Hola, <b id="nombre"></b> · <small id="rol"></small></div>
-        <div>
-          <button id="btn-instalar" class="oculto">Instalar app</button>
-          <button id="btn-salir" class="secundario">Salir</button>
+      <nav class="tabs" id="tabs"></nav>
+
+      <!-- Catálogo -->
+      <div id="vista-catalogo">
+        <div class="stats" id="stats"></div>
+        <div class="fila entre" style="margin-bottom:.8rem">
+          <div class="suave" id="contador"></div>
+          <button id="btn-nuevo" class="oculto">+ Agregar libro</button>
         </div>
+        <div class="filtros">
+          <input id="filtro" type="search" placeholder="Buscar por título, autor o código" />
+          <select id="f-estado"></select>
+          <select id="f-area"></select>
+          <select id="f-origen"></select>
+        </div>
+        <div id="lista-libros" class="grilla"></div>
       </div>
 
-      <div class="card">
-        <div class="barra">
-          <h2 style="margin:0">Libros</h2>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <select id="filtro-estado" style="max-width:150px">
-              <option value="">Todos</option><option value="disponible">Disponibles</option><option value="prestado">Prestados</option>
-            </select>
-            <input id="filtro" type="search" placeholder="Buscar por título, autor, área o código" style="max-width:280px" />
-          </div>
-        </div>
-        <div id="lista-libros"><p>Cargando…</p></div>
-      </div>
+      <!-- Mis pedidos -->
+      <div id="vista-mis" class="oculto"></div>
+      <!-- Pedidos (gestión) -->
+      <div id="vista-pedidos" class="oculto"></div>
+      <!-- Usuarios (admin) -->
+      <div id="vista-usuarios" class="oculto"></div>
     </section>
   </main>
+
+  <div id="modal" class="oculto"></div>
+  <div id="aviso-flotante" class="oculto"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
@@ -106,134 +200,413 @@
     const SUPABASE_URL = 'https://toduzrdkqfnmwrxwccqf.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_ZpRdSs3IM5EfItZNj8cDIQ_QTmlLFm6';
     const DOMINIOS = ['@utec.edu.uy', '@estudiantes.utec.edu.uy'];
+    const ROLES = { admin: 'Administrador', gestion: 'Secretaría', docente: 'Docente', estudiante: 'Estudiante' };
+    const ESTADOS_LIBRO = ['disponible', 'prestado', 'reparacion', 'baja'];
+    const PALETA = ['#0b3d91', '#1b7f46', '#a86a0a', '#7a3db8', '#b42318', '#0e7490', '#c2410c', '#475569', '#9d174d', '#4d7c0f'];
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const $ = (id) => document.getElementById(id);
-    let libros = [];
-    let correoActual = '';
 
+    // Crea elementos sin usar innerHTML (evita inyección de contenido)
+    function el(tag, props = {}, ...hijos) {
+      const e = document.createElement(tag);
+      for (const [k, v] of Object.entries(props || {})) {
+        if (v === false || v == null) continue;
+        if (k === 'class') e.className = v;
+        else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+        else if (k === 'value') e.value = v;
+        else e.setAttribute(k, v === true ? '' : v);
+      }
+      for (const h of hijos.flat()) { if (h == null || h === false) continue; e.append(h.nodeType ? h : document.createTextNode(String(h))); }
+      return e;
+    }
+    const vaciar = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+    const capital = (t) => (t || '').charAt(0).toUpperCase() + (t || '').slice(1);
+    const fechaCorta = (iso) => { if (!iso) return '—'; const [a, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}/${a}`; };
+    const hoyISO = (mas = 0) => { const d = new Date(); d.setDate(d.getDate() + mas); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+    const colorArea = (a) => { let h = 0; for (const c of (a || 'General')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETA[h % PALETA.length]; };
+    const nombreMostrar = (p) => (p && (p.nombre || (p.email || '').split('@')[0])) || '';
+
+    let yo = null;          // perfil actual
+    let libros = [];
+    let misPedidos = [];
+    let pedidos = [];
+    let usuarios = [];
+    let vistaActual = 'catalogo';
+    let correoActual = '';
+    const esGestion = () => yo && (yo.rol === 'admin' || yo.rol === 'gestion');
+    const esAdmin = () => yo && yo.rol === 'admin';
+
+    function aviso(texto, error = false) {
+      const a = $('aviso-flotante');
+      a.textContent = texto; a.className = error ? 'error' : '';
+      clearTimeout(aviso._t); aviso._t = setTimeout(() => a.classList.add('oculto'), 3800);
+    }
     function mostrarError(t) { $('error').textContent = t || ''; }
     function mostrarInfo(t) { $('info').textContent = t || ''; }
 
-    // ---------- Login por código ----------
+    // ---------- Login ----------
     $('form-correo').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      mostrarError(''); mostrarInfo('');
+      e.preventDefault(); mostrarError(''); mostrarInfo('');
       const correo = $('correo').value.trim().toLowerCase();
-      if (!DOMINIOS.some((d) => correo.endsWith(d))) {
-        return mostrarError('Usá tu correo institucional de UTEC.');
-      }
+      if (!DOMINIOS.some((d) => correo.endsWith(d))) return mostrarError('Usá tu correo institucional de UTEC.');
       const { error } = await db.auth.signInWithOtp({ email: correo, options: { shouldCreateUser: true } });
       if (error) return mostrarError('No se pudo enviar el código: ' + error.message);
       correoActual = correo;
-      $('form-correo').classList.add('oculto');
-      $('form-codigo').classList.remove('oculto');
+      $('form-correo').classList.add('oculto'); $('form-codigo').classList.remove('oculto');
       mostrarInfo('Te enviamos un código a ' + correo + '. Revisá también spam.');
     });
-
     $('form-codigo').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      mostrarError('');
+      e.preventDefault(); mostrarError('');
       const { error } = await db.auth.verifyOtp({ email: correoActual, token: $('codigo').value.trim(), type: 'email' });
       if (error) mostrarError('Código incorrecto o vencido.');
     });
-
     $('btn-otro').addEventListener('click', () => {
-      $('form-codigo').classList.add('oculto');
-      $('form-correo').classList.remove('oculto');
-      mostrarError(''); mostrarInfo('');
+      $('form-codigo').classList.add('oculto'); $('form-correo').classList.remove('oculto'); mostrarError(''); mostrarInfo('');
     });
-
-    // ---------- Login con contraseña (alternativa, p. ej. admin) ----------
     let modoClave = false;
     $('btn-modo').addEventListener('click', () => {
-      modoClave = !modoClave;
-      mostrarError(''); mostrarInfo('');
+      modoClave = !modoClave; mostrarError(''); mostrarInfo('');
       $('form-correo').classList.toggle('oculto', modoClave);
       $('form-codigo').classList.add('oculto');
       $('form-clave').classList.toggle('oculto', !modoClave);
       $('btn-modo').textContent = modoClave ? 'Ingresar con código por correo' : 'Ingresar con contraseña';
     });
-
     $('form-clave').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      mostrarError('');
-      const { error } = await db.auth.signInWithPassword({
-        email: $('correo-clave').value.trim().toLowerCase(),
-        password: $('clave').value
-      });
+      e.preventDefault(); mostrarError('');
+      const { error } = await db.auth.signInWithPassword({ email: $('correo-clave').value.trim().toLowerCase(), password: $('clave').value });
       if (error) mostrarError('Correo o contraseña incorrectos.');
     });
-
     $('btn-salir').addEventListener('click', () => db.auth.signOut());
 
-    // ---------- Sesión y datos ----------
+    // ---------- Sesión ----------
     async function mostrarSesion(session) {
       if (!session) {
-        $('pantalla-app').classList.add('oculto');
+        yo = null;
+        $('pantalla-app').classList.add('oculto'); $('usuario').classList.add('oculto');
         $('pantalla-login').classList.remove('oculto');
         return;
       }
-      const { data: perfil, error } = await db.from('perfiles').select('nombre, rol, email').eq('id', session.user.id).single();
+      const { data: perfil, error } = await db.from('perfiles').select('id, nombre, rol, email').eq('id', session.user.id).single();
       if (error || !perfil) {
         mostrarError('No se pudo cargar tu perfil. Contactá a la secretaría de carrera.');
-        await db.auth.signOut();
-        return;
+        await db.auth.signOut(); return;
       }
-      $('nombre').textContent = perfil.nombre || perfil.email;
-      $('rol').textContent = perfil.rol;
+      yo = perfil;
+      $('nombre').textContent = nombreMostrar(perfil);
+      $('rol').textContent = ROLES[perfil.rol] || perfil.rol;
+      $('usuario').classList.remove('oculto');
       $('pantalla-login').classList.add('oculto');
       $('pantalla-app').classList.remove('oculto');
-      cargarLibros();
+      $('btn-nuevo').classList.toggle('oculto', !esGestion());
+      await cargarLibros();
+      await cargarPedidos();
+      armarTabs();
+      irA('catalogo');
     }
 
+    // ---------- Datos ----------
     async function cargarLibros() {
-      const { data, error } = await db.from('libros').select('codigo, titulo, autor, area, tipo, origen, estado').order('titulo');
-      if (error) { $('lista-libros').innerHTML = '<p class="msg">No se pudieron cargar los libros.</p>'; return; }
-      libros = data;
-      pintarLibros();
+      const { data, error } = await db.from('libros').select('id, codigo, titulo, autor, area, tipo, origen, estado').order('titulo');
+      if (error) { aviso('No se pudieron cargar los libros.', true); return; }
+      libros = data; armarFiltros(); pintarCatalogo();
     }
-
-    function pintarLibros() {
-      const q = $('filtro').value.trim().toLowerCase();
-      const fe = $('filtro-estado').value;
-      const lista = libros.filter((l) => (!fe || l.estado === fe) && [l.codigo, l.titulo, l.autor, l.area].some((v) => (v || '').toLowerCase().includes(q)));
-      const cont = $('lista-libros');
-      cont.innerHTML = '';
-      if (!lista.length) { cont.innerHTML = '<p>No hay libros para mostrar.</p>'; return; }
-      for (const l of lista) {
-        const fila = document.createElement('div');
-        fila.className = 'libro';
-        const info = document.createElement('div');
-        const t = document.createElement('b'); t.textContent = l.titulo;
-        const s = document.createElement('small'); s.textContent = [l.autor, l.area, l.tipo, l.origen, l.codigo].filter(Boolean).join(' · ');
-        info.append(t, s);
-        const est = document.createElement('span');
-        est.className = 'estado ' + l.estado;
-        est.textContent = l.estado;
-        fila.append(info, est);
-        cont.append(fila);
+    async function cargarPedidos() {
+      if (esGestion()) {
+        const { data } = await db.from('peticiones').select('*, libros(codigo, titulo), solicitante:perfiles(nombre, email, rol)').order('created_at', { ascending: false });
+        pedidos = data || [];
+      } else {
+        const { data } = await db.from('peticiones').select('*, libros(codigo, titulo)').eq('solicitante_id', yo.id).order('created_at', { ascending: false });
+        misPedidos = data || [];
       }
     }
-    $('filtro').addEventListener('input', pintarLibros);
-    $('filtro-estado').addEventListener('change', pintarLibros);
+    async function cargarUsuarios() {
+      const { data } = await db.from('perfiles').select('id, email, nombre, rol, created_at').order('email');
+      usuarios = data || [];
+    }
 
-    db.auth.onAuthStateChange((_evento, session) => mostrarSesion(session));
+    // ---------- Pestañas ----------
+    function armarTabs() {
+      const tabs = $('tabs'); vaciar(tabs);
+      const defs = [['catalogo', 'Catálogo']];
+      if (esGestion()) {
+        const n = pedidos.filter((p) => p.estado === 'solicitado').length;
+        defs.push(['pedidos', 'Pedidos', n]);
+      } else defs.push(['mis', 'Mis pedidos']);
+      if (esAdmin()) defs.push(['usuarios', 'Usuarios']);
+      for (const [id, texto, n] of defs) {
+        tabs.append(el('button', { class: id === vistaActual ? 'activa' : '', 'data-v': id, onclick: () => irA(id) }, texto, n ? el('span', { class: 'cuenta' }, n) : null));
+      }
+    }
+    async function irA(v) {
+      vistaActual = v;
+      for (const id of ['catalogo', 'mis', 'pedidos', 'usuarios']) $('vista-' + id).classList.toggle('oculto', id !== v);
+      if (v === 'mis') { await cargarPedidos(); pintarMis(); }
+      if (v === 'pedidos') { await cargarPedidos(); pintarPedidos(); }
+      if (v === 'usuarios') { await cargarUsuarios(); pintarUsuarios(); }
+      armarTabs();
+    }
+
+    // ---------- Catálogo ----------
+    let filtroEstado = '';
+    function armarFiltros() {
+      const unicos = (campo) => [...new Set(libros.map((l) => l[campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+      const llenar = (id, titulo, valores, actual) => {
+        const s = vaciar($(id)); s.append(el('option', { value: '' }, titulo));
+        for (const v of valores) s.append(el('option', { value: v, selected: v === actual }, v));
+      };
+      llenar('f-area', 'Todas las áreas', unicos('area'), $('f-area').value);
+      llenar('f-origen', 'Todos los orígenes', unicos('origen'), $('f-origen').value);
+      const se = vaciar($('f-estado'));
+      for (const [v, t] of [['', 'Todos los estados'], ['disponible', 'Disponibles'], ['prestado', 'Prestados'], ['reparacion', 'En reparación'], ['baja', 'De baja']]) {
+        se.append(el('option', { value: v, selected: v === filtroEstado }, t));
+      }
+    }
+    function pintarStats() {
+      const cuenta = (e) => libros.filter((l) => l.estado === e).length;
+      const defs = [['', 'Total de libros', libros.length, ''], ['disponible', 'Disponibles', cuenta('disponible'), 'v'], ['prestado', 'Prestados', cuenta('prestado'), 'a']];
+      const fuera = cuenta('reparacion') + cuenta('baja');
+      if (fuera) defs.push(['reparacion', 'Reparación / baja', fuera, 'r']);
+      const cont = vaciar($('stats'));
+      for (const [valor, texto, n, c] of defs) {
+        cont.append(el('button', { class: `stat ${c} ${filtroEstado === valor ? 'sel' : ''}`, onclick: () => { filtroEstado = valor; armarFiltros(); pintarCatalogo(); } },
+          el('b', {}, n), el('span', {}, texto)));
+      }
+    }
+    function pintarCatalogo() {
+      pintarStats();
+      const q = $('filtro').value.trim().toLowerCase();
+      const fa = $('f-area').value, fo = $('f-origen').value;
+      const lista = libros.filter((l) =>
+        (!filtroEstado || l.estado === filtroEstado) && (!fa || l.area === fa) && (!fo || l.origen === fo) &&
+        (!q || [l.codigo, l.titulo, l.autor, l.area].some((v) => (v || '').toLowerCase().includes(q))));
+      $('contador').textContent = `${lista.length} de ${libros.length} libros`;
+      const cont = vaciar($('lista-libros'));
+      if (!lista.length) { cont.append(el('div', { class: 'vacio', style: 'grid-column:1/-1' }, 'No hay libros que coincidan con la búsqueda.')); return; }
+      for (const l of lista) {
+        cont.append(el('button', { class: 'libro', style: `--c:${colorArea(l.area)}`, onclick: () => verLibro(l) },
+          el('div', { class: 'titulo' }, l.titulo),
+          el('div', { class: 'autor' }, l.autor || 'Autor no indicado'),
+          el('div', { class: 'chips' }, l.area && el('span', { class: 'chip' }, l.area), l.tipo && el('span', { class: 'chip gris' }, l.tipo), l.origen && el('span', { class: 'chip gris' }, l.origen)),
+          el('div', { class: 'pie' }, el('span', { class: 'cod' }, l.codigo), el('span', { class: `estado ${l.estado}` }, l.estado === 'reparacion' ? 'En reparación' : capital(l.estado)))));
+      }
+    }
+    ['filtro'].forEach((id) => $(id).addEventListener('input', pintarCatalogo));
+    ['f-estado', 'f-area', 'f-origen'].forEach((id) => $(id).addEventListener('change', () => { if (id === 'f-estado') filtroEstado = $('f-estado').value; pintarCatalogo(); }));
+
+    // ---------- Modal ----------
+    function abrirModal(titulo, cuerpo, subtitulo) {
+      const m = vaciar($('modal'));
+      m.append(el('div', { class: 'ventana' },
+        el('header', {}, el('div', {}, el('h2', {}, titulo), subtitulo && el('div', { class: 'suave', style: 'font-size:.85rem' }, subtitulo)), el('button', { class: 'cerrar', 'aria-label': 'Cerrar', onclick: cerrarModal }, '×')),
+        el('div', { class: 'cuerpo' }, cuerpo)));
+      m.classList.remove('oculto');
+    }
+    function cerrarModal() { $('modal').classList.add('oculto'); vaciar($('modal')); }
+    $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) cerrarModal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModal(); });
+
+    const dato = (k, v) => [el('dt', {}, k), el('dd', {}, v || '—')];
+
+    async function verLibro(l) {
+      const cuerpo = el('div');
+      cuerpo.append(el('dl', { class: 'datos' },
+        dato('Estado', el('span', { class: `estado ${l.estado}` }, l.estado === 'reparacion' ? 'En reparación' : capital(l.estado))),
+        dato('Código', l.codigo), dato('Autor', l.autor), dato('Área', l.area), dato('Tipo', l.tipo), dato('Origen', l.origen)));
+
+      if (yo.rol === 'docente' || yo.rol === 'estudiante') {
+        const pend = misPedidos.find((p) => p.libro_id === l.id && ['solicitado', 'aprobado', 'entregado'].includes(p.estado));
+        if (pend) cuerpo.append(el('div', { class: 'aviso' }, `Ya tenés un pedido para este libro (${pend.estado}).`));
+        else if (l.estado === 'disponible') cuerpo.append(formSolicitud(l));
+        else cuerpo.append(el('div', { class: 'aviso' }, 'Este libro no está disponible en este momento.'));
+      }
+
+      if (esGestion()) {
+        const sel = el('select', {}, ESTADOS_LIBRO.map((e) => el('option', { value: e, selected: e === l.estado }, e === 'reparacion' ? 'En reparación' : capital(e))));
+        const bloqueGestion = el('div', { class: 'bloque' }, el('h4', {}, 'Gestión del libro'),
+          el('div', { class: 'fila' }, sel,
+            el('button', { onclick: () => cambiarEstadoLibro(l, sel.value) }, 'Guardar estado')),
+          el('div', { class: 'acciones' },
+            el('button', { class: 'sec', onclick: () => formLibro(l) }, 'Editar datos'),
+            el('button', { class: 'rojo', onclick: () => eliminarLibro(l) }, 'Eliminar')));
+        cuerpo.append(bloqueGestion);
+
+        const hist = el('div', { class: 'bloque' }, el('h4', {}, 'Historial y préstamo anterior'), el('div', { class: 'suave' }, 'Cargando…'));
+        cuerpo.append(hist);
+        const [prev, movs] = await Promise.all([
+          db.from('prestamos_previos').select('detalle').eq('libro_id', l.id).maybeSingle(),
+          db.from('movimientos').select('accion, observaciones, created_at').eq('libro_id', l.id).order('created_at', { ascending: false }).limit(8)
+        ]);
+        vaciar(hist); hist.append(el('h4', {}, 'Historial y préstamo anterior'));
+        if (prev.data) hist.append(el('div', { class: 'aviso' }, 'Registro de la planilla: ' + prev.data.detalle));
+        for (const m of movs.data || []) hist.append(el('div', { class: 'linea-mov' }, `${fechaCorta(m.created_at)} · ${capital(m.accion)}${m.observaciones ? ' — ' + m.observaciones : ''}`));
+        if (!prev.data && !(movs.data || []).length) hist.append(el('div', { class: 'suave' }, 'Sin movimientos registrados.'));
+      }
+      abrirModal(l.titulo, cuerpo, l.autor);
+    }
+
+    function formSolicitud(l) {
+      const retiro = el('input', { type: 'date', value: hoyISO(1), min: hoyISO() });
+      const devol = el('input', { type: 'date', value: hoyISO(15), min: hoyISO() });
+      const motivo = el('textarea', { rows: 2, placeholder: 'Ej.: unidad curricular, trabajo o tesis (opcional)' });
+      const btn = el('button', { onclick: async () => {
+        if (devol.value < retiro.value) return aviso('La devolución no puede ser anterior al retiro.', true);
+        btn.disabled = true;
+        const { error } = await db.from('peticiones').insert({ solicitante_id: yo.id, libro_id: l.id, motivo: motivo.value.trim() || null, fecha_retiro: retiro.value, fecha_devolucion: devol.value });
+        if (error) { btn.disabled = false; return aviso('No se pudo enviar el pedido.', true); }
+        cerrarModal(); aviso('Pedido enviado. La secretaría lo va a revisar.');
+        await cargarPedidos(); armarTabs();
+      } }, 'Solicitar préstamo');
+      return el('div', { class: 'bloque' }, el('h4', {}, 'Solicitar este libro'),
+        el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Retiro'), retiro), el('div', {}, el('label', {}, 'Devolución'), devol)),
+        el('label', {}, 'Motivo'), motivo, el('div', { style: 'margin-top:.9rem' }, btn));
+    }
+
+    async function cambiarEstadoLibro(l, nuevo) {
+      if (nuevo === l.estado) return aviso('El estado ya es ese.');
+      const { error } = await db.from('libros').update({ estado: nuevo }).eq('id', l.id);
+      if (error) return aviso('No se pudo cambiar el estado.', true);
+      if (nuevo === 'reparacion' || nuevo === 'baja') await db.from('movimientos').insert({ libro_id: l.id, accion: nuevo, realizado_por: yo.id });
+      if (nuevo === 'disponible') await db.from('prestamos_previos').delete().eq('libro_id', l.id);
+      cerrarModal(); aviso('Estado actualizado.'); await cargarLibros();
+    }
+    async function eliminarLibro(l) {
+      if (!confirm(`¿Eliminar "${l.titulo}" (${l.codigo}) del catálogo? Esta acción no se puede deshacer.`)) return;
+      const { error } = await db.from('libros').delete().eq('id', l.id);
+      if (error) return aviso('No se pudo eliminar (puede tener pedidos asociados).', true);
+      cerrarModal(); aviso('Libro eliminado.'); await cargarLibros();
+    }
+
+    function formLibro(l) {
+      const nuevo = !l;
+      const campos = {
+        codigo: el('input', { value: l ? l.codigo : proximoCodigo(), required: true }),
+        titulo: el('input', { value: l ? l.titulo : '', required: true }),
+        autor: el('input', { value: l ? l.autor || '' : '' }),
+        area: el('input', { value: l ? l.area || '' : '', list: 'dl-areas' }),
+        tipo: el('input', { value: l ? l.tipo || '' : 'Original', list: 'dl-tipos' }),
+        origen: el('input', { value: l ? l.origen || '' : 'Biblioteca', list: 'dl-origenes' })
+      };
+      const lista = (id, campo) => el('datalist', { id }, [...new Set(libros.map((x) => x[campo]).filter(Boolean))].map((v) => el('option', { value: v })));
+      const f = el('form', { onsubmit: async (e) => {
+        e.preventDefault();
+        const v = Object.fromEntries(Object.entries(campos).map(([k, i]) => [k, i.value.trim() || null]));
+        const op = nuevo ? db.from('libros').insert({ ...v, estado: 'disponible' }) : db.from('libros').update(v).eq('id', l.id);
+        const { error } = await op;
+        if (error) return aviso(error.code === '23505' ? 'Ya existe un libro con ese código.' : 'No se pudo guardar.', true);
+        cerrarModal(); aviso(nuevo ? 'Libro agregado.' : 'Cambios guardados.'); await cargarLibros();
+      } },
+        el('label', {}, 'Código'), campos.codigo, el('label', {}, 'Título'), campos.titulo, el('label', {}, 'Autor'), campos.autor,
+        el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Área'), campos.area), el('div', {}, el('label', {}, 'Tipo'), campos.tipo)),
+        el('label', {}, 'Origen'), campos.origen,
+        lista('dl-areas', 'area'), lista('dl-tipos', 'tipo'), lista('dl-origenes', 'origen'),
+        el('div', { class: 'fila', style: 'margin-top:1rem' }, el('button', { type: 'submit' }, nuevo ? 'Agregar al catálogo' : 'Guardar cambios'), el('button', { type: 'button', class: 'sec', onclick: cerrarModal }, 'Cancelar')));
+      abrirModal(nuevo ? 'Agregar libro' : 'Editar libro', f);
+    }
+    function proximoCodigo() {
+      const n = Math.max(0, ...libros.map((l) => parseInt((l.codigo.match(/(\d+)$/) || [])[1] || 0, 10)));
+      return 'LIB-' + String(n + 1).padStart(3, '0');
+    }
+    $('btn-nuevo').addEventListener('click', () => formLibro(null));
+
+    // ---------- Mis pedidos ----------
+    function pintarMis() {
+      const c = vaciar($('vista-mis'));
+      c.append(el('h2', {}, 'Mis pedidos'), el('p', { class: 'suave' }, 'Para pedir un libro, buscalo en el catálogo y tocá «Solicitar préstamo».'));
+      if (!misPedidos.length) { c.append(el('div', { class: 'card vacio' }, 'Todavía no hiciste ningún pedido.')); return; }
+      for (const p of misPedidos) {
+        c.append(el('div', { class: 'item' },
+          el('div', { class: 'fila entre' }, el('h3', {}, p.libros ? p.libros.titulo : 'Libro'), el('span', { class: `estado ${p.estado}` }, capital(p.estado))),
+          el('div', { class: 'suave' }, `${p.libros ? p.libros.codigo : ''} · Retiro ${fechaCorta(p.fecha_retiro)} · Devolución ${fechaCorta(p.fecha_devolucion)}`),
+          p.motivo && el('div', {}, 'Motivo: ' + p.motivo),
+          p.comentario_gestion && el('div', { class: 'aviso', style: 'margin-top:.5rem' }, 'Secretaría: ' + p.comentario_gestion)));
+      }
+    }
+
+    // ---------- Pedidos (secretaría / admin) ----------
+    let filtroPedidos = 'solicitado';
+    function pintarPedidos() {
+      const c = vaciar($('vista-pedidos'));
+      const opciones = [['solicitado', 'Por revisar'], ['aprobado', 'Aprobados'], ['entregado', 'En préstamo'], ['devuelto', 'Devueltos'], ['rechazado', 'Rechazados'], ['', 'Todos']];
+      c.append(el('div', { class: 'fila entre' }, el('h2', {}, 'Pedidos de préstamo'),
+        el('select', { style: 'max-width:200px', onchange: (e) => { filtroPedidos = e.target.value; pintarPedidos(); } },
+          opciones.map(([v, t]) => el('option', { value: v, selected: v === filtroPedidos }, t)))));
+      const lista = pedidos.filter((p) => !filtroPedidos || p.estado === filtroPedidos);
+      if (!lista.length) { c.append(el('div', { class: 'card vacio', style: 'margin-top:1rem' }, 'No hay pedidos en esta categoría.')); return; }
+      c.append(el('div', { style: 'margin-top:1rem' }));
+      for (const p of lista) {
+        const acc = el('div', { class: 'acciones' });
+        if (p.estado === 'solicitado') {
+          acc.append(el('button', { class: 'verde', onclick: () => resolverPedido(p, 'aprobado') }, 'Aprobar'), el('button', { class: 'rojo', onclick: () => resolverPedido(p, 'rechazado') }, 'Rechazar'));
+        } else if (p.estado === 'aprobado') {
+          acc.append(el('button', { onclick: () => resolverPedido(p, 'entregado') }, 'Registrar entrega'), el('button', { class: 'sec', onclick: () => resolverPedido(p, 'rechazado') }, 'Cancelar pedido'));
+        } else if (p.estado === 'entregado') {
+          acc.append(el('button', { class: 'verde', onclick: () => resolverPedido(p, 'devuelto') }, 'Registrar devolución'));
+        }
+        const s = p.solicitante;
+        c.append(el('div', { class: 'item' },
+          el('div', { class: 'fila entre' }, el('h3', {}, p.libros ? p.libros.titulo : 'Libro'), el('span', { class: `estado ${p.estado}` }, capital(p.estado))),
+          el('div', {}, `${nombreMostrar(s)} · ${s ? s.email : ''} · ${s ? ROLES[s.rol] || s.rol : ''}`),
+          el('div', { class: 'suave' }, `${p.libros ? p.libros.codigo : ''} · Pedido ${fechaCorta(p.created_at)} · Retiro ${fechaCorta(p.fecha_retiro)} · Devolución ${fechaCorta(p.fecha_devolucion)}`),
+          p.motivo && el('div', {}, 'Motivo: ' + p.motivo),
+          p.comentario_gestion && el('div', { class: 'suave' }, 'Comentario: ' + p.comentario_gestion),
+          acc));
+      }
+    }
+    async function resolverPedido(p, nuevo) {
+      let comentario = null;
+      if (nuevo === 'rechazado') {
+        comentario = prompt('Motivo del rechazo o cancelación (se muestra al solicitante):');
+        if (comentario === null) return;
+      }
+      const libro = libros.find((l) => l.id === p.libro_id);
+      if (nuevo === 'entregado' && libro && libro.estado !== 'disponible' && !confirm(`El libro figura como "${libro.estado}". ¿Registrar la entrega igual?`)) return;
+      const cambios = { estado: nuevo };
+      if (comentario) cambios.comentario_gestion = comentario;
+      const { error } = await db.from('peticiones').update(cambios).eq('id', p.id);
+      if (error) return aviso('No se pudo actualizar el pedido.', true);
+      if (nuevo === 'entregado') await db.from('libros').update({ estado: 'prestado' }).eq('id', p.libro_id);
+      if (nuevo === 'devuelto') await db.from('libros').update({ estado: 'disponible' }).eq('id', p.libro_id);
+      await db.from('movimientos').insert({ peticion_id: p.id, libro_id: p.libro_id, accion: nuevo, realizado_por: yo.id, observaciones: comentario });
+      aviso('Pedido actualizado.');
+      await cargarLibros(); await cargarPedidos(); pintarPedidos(); armarTabs();
+    }
+
+    // ---------- Usuarios (admin) ----------
+    function pintarUsuarios() {
+      const c = vaciar($('vista-usuarios'));
+      c.append(el('h2', {}, 'Usuarios y roles'),
+        el('p', { class: 'suave' }, 'Quien ingresa por primera vez queda como docente (@utec.edu.uy) o estudiante (@estudiantes.utec.edu.uy). Acá asignás a la secretaría (rol «Secretaría») y a otros administradores.'));
+      const filas = usuarios.map((u) => {
+        const rol = el('select', { disabled: u.id === yo.id }, Object.entries(ROLES).map(([v, t]) => el('option', { value: v, selected: v === u.rol }, t)));
+        const nombre = el('input', { value: u.nombre || '', placeholder: 'Nombre', style: 'min-width:140px' });
+        const guardar = el('button', { class: 'sec', onclick: async () => {
+          const { error } = await db.from('perfiles').update({ rol: rol.value, nombre: nombre.value.trim() || null }).eq('id', u.id);
+          aviso(error ? 'No se pudo guardar.' : 'Usuario actualizado.', !!error);
+          if (!error) await cargarUsuarios();
+        } }, 'Guardar');
+        return el('tr', {}, el('td', {}, u.email), el('td', {}, nombre), el('td', {}, rol), el('td', {}, guardar));
+      });
+      c.append(el('div', { class: 'card', style: 'overflow-x:auto' },
+        el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Correo'), el('th', {}, 'Nombre'), el('th', {}, 'Rol'), el('th', {}))), el('tbody', {}, filas))));
+    }
+
+    db.auth.onAuthStateChange((evento, session) => {
+      if (evento === 'TOKEN_REFRESHED' || evento === 'USER_UPDATED') return;
+      if (session && yo && yo.id === session.user.id) return; // ya cargado
+      setTimeout(() => mostrarSesion(session), 0);
+    });
 
     // ---------- PWA ----------
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
     let promptInstalar;
     window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      promptInstalar = e;
-      $('btn-instalar').classList.remove('oculto');
+      e.preventDefault(); promptInstalar = e; $('btn-instalar').classList.remove('oculto');
     });
     $('btn-instalar').addEventListener('click', async () => {
       if (!promptInstalar) return;
-      promptInstalar.prompt();
-      await promptInstalar.userChoice;
-      promptInstalar = null;
-      $('btn-instalar').classList.add('oculto');
+      promptInstalar.prompt(); await promptInstalar.userChoice;
+      promptInstalar = null; $('btn-instalar').classList.add('oculto');
     });
   </script>
 </body>
