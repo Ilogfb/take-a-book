@@ -384,9 +384,12 @@
         misPedidos = data || [];
       }
     }
+    let previstos = [];
     async function cargarUsuarios() {
       const { data } = await db.from('perfiles').select('id, email, nombre, rol, created_at').order('email');
       usuarios = data || [];
+      const r = await db.from('usuarios_previstos').select('email, nombre, rol').order('email');
+      previstos = r.data || [];
     }
 
     // ---------- Pestañas ----------
@@ -784,7 +787,25 @@
     function pintarUsuarios() {
       const c = vaciar($('vista-usuarios'));
       c.append(el('h2', {}, 'Usuarios y roles'),
-        el('p', { class: 'suave' }, 'Quien ingresa por primera vez queda como docente (@utec.edu.uy) o estudiante (@estudiantes.utec.edu.uy). Acá asignás a la secretaría (rol «Secretaría») y a otros administradores.'));
+        el('p', { class: 'suave' }, 'Quien ingresa por primera vez queda como docente (@utec.edu.uy) o estudiante (@estudiantes.utec.edu.uy). Acá asignás a la secretaría (rol «Secretaría») y a otros administradores, o agregás a alguien antes de que ingrese.'));
+      // Alta manual
+      const fCorreo = el('input', { type: 'email', placeholder: 'correo@utec.edu.uy', style: 'min-width:220px' });
+      const fNombre = el('input', { placeholder: 'Nombre (opcional)', style: 'min-width:160px' });
+      const fRol = el('select', {}, Object.entries(ROLES).map(([v, t]) => el('option', { value: v, selected: v === 'gestion' }, t)));
+      const fAgregar = el('button', { onclick: async () => {
+        const correo = fCorreo.value.trim().toLowerCase();
+        if (!/^[^@\s]+@(estudiantes\.)?utec\.edu\.uy$/.test(correo)) return aviso('Usá un correo @utec.edu.uy o @estudiantes.utec.edu.uy.', true);
+        const nombre = fNombre.value.trim() || null;
+        const existente = usuarios.find((u) => u.email.toLowerCase() === correo);
+        let error;
+        if (existente) ({ error } = await db.from('perfiles').update({ rol: fRol.value, nombre: nombre || existente.nombre }).eq('id', existente.id));
+        else ({ error } = await db.from('usuarios_previstos').upsert({ email: correo, nombre, rol: fRol.value }));
+        if (error) return aviso('No se pudo agregar.', true);
+        aviso(existente ? 'El usuario ya existía: se actualizó su rol.' : 'Usuario agregado. Tendrá ese rol cuando ingrese por primera vez.');
+        await cargarUsuarios(); pintarUsuarios();
+      } }, 'Agregar usuario');
+      c.append(el('div', { class: 'card' }, el('h3', {}, 'Agregar usuario manualmente'),
+        el('div', { style: 'display:flex;gap:.5rem;flex-wrap:wrap;align-items:center' }, fCorreo, fNombre, fRol, fAgregar)));
       const filas = usuarios.map((u) => {
         const rol = el('select', { disabled: u.id === yo.id }, Object.entries(ROLES).map(([v, t]) => el('option', { value: v, selected: v === u.rol }, t)));
         const nombre = el('input', { value: u.nombre || '', placeholder: 'Nombre', style: 'min-width:140px' });
@@ -795,8 +816,15 @@
         } }, 'Guardar');
         return el('tr', {}, el('td', {}, u.email), el('td', {}, nombre), el('td', {}, rol), el('td', {}, guardar));
       });
+      const filasPrev = previstos.map((u) => el('tr', {}, el('td', {}, u.email), el('td', {}, u.nombre || '—'),
+        el('td', {}, ROLES[u.rol] + ' · pendiente de primer ingreso'),
+        el('td', {}, el('button', { class: 'sec', onclick: async () => {
+          const { error } = await db.from('usuarios_previstos').delete().eq('email', u.email);
+          if (error) return aviso('No se pudo quitar.', true);
+          await cargarUsuarios(); pintarUsuarios();
+        } }, 'Quitar'))));
       c.append(el('div', { class: 'card', style: 'overflow-x:auto' },
-        el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Correo'), el('th', {}, 'Nombre'), el('th', {}, 'Rol'), el('th', {}))), el('tbody', {}, filas))));
+        el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Correo'), el('th', {}, 'Nombre'), el('th', {}, 'Rol'), el('th', {}))), el('tbody', {}, filas, filasPrev))));
     }
 
     db.auth.onAuthStateChange((evento, session) => {
