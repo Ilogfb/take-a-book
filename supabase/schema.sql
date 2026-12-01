@@ -170,3 +170,12 @@ create policy "movimientos: gestion"
   on public.movimientos for all to authenticated
   using (public.rol_actual() in ('admin', 'gestion'))
   with check (public.rol_actual() in ('admin', 'gestion'));
+
+-- Permisos de tabla para usuarios con sesión (las políticas RLS acotan el acceso real)
+grant usage on schema public to authenticated;
+grant select, update on public.perfiles to authenticated;
+grant select, insert, update, delete on public.libros to authenticated;
+grant select, insert, update on public.peticiones to authenticated;
+grant select, insert on public.movimientos to authenticated;
+grant select on public.disponibilidad to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
