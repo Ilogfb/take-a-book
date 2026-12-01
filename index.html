@@ -46,8 +46,8 @@
 
   <main>
     <section id="pantalla-login" class="card">
-      <h2>Ingresá con tu correo institucional</h2>
-      <p>Usá tu correo <b>@utec.edu.uy</b> o <b>@estudiantes.utec.edu.uy</b>. Te enviamos un código de acceso.</p>
+      <h2>Ingresar</h2>
+      <p>Usá tu correo <b>@utec.edu.uy</b> o <b>@estudiantes.utec.edu.uy</b>. Te enviamos un código de acceso. Si es tu primera vez, la cuenta se crea sola al ingresar.</p>
 
       <form id="form-correo">
         <label for="correo">Correo institucional</label>
@@ -61,6 +61,16 @@
         <button type="submit">Ingresar</button>
         <button type="button" id="btn-otro" class="secundario">Usar otro correo</button>
       </form>
+
+      <form id="form-clave" class="oculto">
+        <label for="correo-clave">Correo institucional</label>
+        <input id="correo-clave" type="email" autocomplete="username" required />
+        <label for="clave">Contraseña</label>
+        <input id="clave" type="password" autocomplete="current-password" required />
+        <button type="submit">Ingresar</button>
+      </form>
+
+      <p><button type="button" id="btn-modo" class="secundario">Ingresar con contraseña</button></p>
 
       <p id="error" class="msg"></p>
       <p id="info" class="ok"></p>
@@ -127,6 +137,27 @@
       $('form-codigo').classList.add('oculto');
       $('form-correo').classList.remove('oculto');
       mostrarError(''); mostrarInfo('');
+    });
+
+    // ---------- Login con contraseña (alternativa, p. ej. admin) ----------
+    let modoClave = false;
+    $('btn-modo').addEventListener('click', () => {
+      modoClave = !modoClave;
+      mostrarError(''); mostrarInfo('');
+      $('form-correo').classList.toggle('oculto', modoClave);
+      $('form-codigo').classList.add('oculto');
+      $('form-clave').classList.toggle('oculto', !modoClave);
+      $('btn-modo').textContent = modoClave ? 'Ingresar con código por correo' : 'Ingresar con contraseña';
+    });
+
+    $('form-clave').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      mostrarError('');
+      const { error } = await db.auth.signInWithPassword({
+        email: $('correo-clave').value.trim().toLowerCase(),
+        password: $('clave').value
+      });
+      if (error) mostrarError('Correo o contraseña incorrectos.');
     });
 
     $('btn-salir').addEventListener('click', () => db.auth.signOut());
