@@ -85,7 +85,7 @@
     .stat span { color: var(--suave); font-size: .82rem; font-weight: 500; }
     .stat.v b { color: var(--verde); } .stat.a b { color: var(--ambar); } .stat.r b { color: var(--rojo); }
 
-    .filtros { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: .6rem; margin-bottom: 1rem; }
+    .filtros { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: .6rem; margin-bottom: 1rem; }
     @media (max-width: 760px) { .filtros { grid-template-columns: 1fr 1fr; } .filtros input { grid-column: 1 / -1; } }
 
     .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .9rem; }
@@ -99,7 +99,7 @@
     .chips { display: flex; gap: .35rem; flex-wrap: wrap; }
     .chip { font-size: .7rem; padding: .12rem .55rem; border-radius: 999px; background: var(--marca-cl); color: var(--marca-texto); font-weight: 600; }
     .chip.gris { background: var(--sec); color: var(--suave); }
-    .estado { font-size: .73rem; font-weight: 700; padding: .2rem .65rem; border-radius: 999px; white-space: nowrap; text-transform: capitalize; }
+    .estado { font-size: .73rem; font-weight: 700; padding: .2rem .65rem; border-radius: 999px; white-space: nowrap; }
     .estado.disponible, .estado.aprobado, .estado.devuelto { color: var(--verde); background: var(--verde-cl); }
     .estado.prestado, .estado.solicitado, .estado.entregado { color: var(--ambar); background: var(--ambar-cl); }
     .estado.reparacion, .estado.baja, .estado.rechazado { color: var(--rojo); background: var(--rojo-cl); }
@@ -140,6 +140,7 @@
     .bloque h4 { margin: 0 0 .5rem; font-size: .76rem; text-transform: uppercase; letter-spacing: .5px; color: var(--suave); }
     .aviso { background: var(--ambar-cl); color: var(--ambar); padding: .6rem .8rem; border-radius: 8px; font-size: .88rem; }
     .linea-mov { font-size: .85rem; padding: .25rem 0; border-bottom: 1px dashed var(--linea); }
+    .ejemplar { padding: .6rem 0; border-bottom: 1px dashed var(--linea); } .ejemplar:last-child { border-bottom: 0; }
     .dos { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 
     #aviso-flotante { position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%); background: #000; color: #fff; border-left: 5px solid var(--marca); padding: .7rem 1.1rem; border-radius: 10px; z-index: 80; box-shadow: 0 6px 20px rgba(0,0,0,.4); max-width: 90vw; }
@@ -212,12 +213,13 @@
             <button data-m="tarjetas">Tarjetas</button><button data-m="lista">Lista</button></div>
             <span class="suave" id="contador"></span></div>
           <div class="fila"><button id="btn-csv" class="sec">Exportar CSV</button>
-          <button id="btn-nuevo" class="oculto">+ Agregar libro</button></div>
+          <button id="btn-nuevo" class="oculto">+ Agregar al catálogo</button></div>
         </div>
         <div class="filtros">
-          <input id="filtro" type="search" placeholder="Buscar por título, autor o código" />
+          <input id="filtro" type="search" placeholder="Buscar por título, autor o código (B001, LIB-024…)" />
           <select id="f-estado"></select>
           <select id="f-area"></select>
+          <select id="f-tipo"></select>
           <select id="f-origen"></select>
         </div>
         <div id="lista-libros" class="grilla"></div>
@@ -281,7 +283,7 @@
     });
 
     let yo = null;          // perfil actual
-    let libros = [];
+    let obras = [];
     let misPedidos = [];
     let pedidos = [];
     let usuarios = [];
@@ -360,16 +362,25 @@
 
     // ---------- Datos ----------
     async function cargarLibros() {
-      const { data, error } = await db.from('libros').select('id, codigo, titulo, autor, area, tipo, origen, estado').order('titulo');
-      if (error) { aviso('No se pudieron cargar los libros.', true); return; }
-      libros = data; armarFiltros(); pintarCatalogo();
+      const { data, error } = await db.from('obras')
+        .select('id, codigo, material, titulo, autor, area, ejemplares(id, codigo, copia, formato, origen, estado, notas, codigo_anterior)')
+        .order('codigo');
+      if (error) { aviso('No se pudo cargar el catálogo.', true); return; }
+      obras = data.map((o) => {
+        o.ejemplares.sort((x, y) => x.copia - y.copia);
+        o.total = o.ejemplares.length;
+        o.disp = o.ejemplares.filter((e) => e.estado === 'disponible').length;
+        return o;
+      });
+      armarFiltros(); pintarCatalogo();
     }
     async function cargarPedidos() {
+      const sel = '*, ejemplares(codigo, obra_id, obras(titulo))';
       if (esGestion()) {
-        const { data } = await db.from('peticiones').select('*, libros(codigo, titulo), solicitante:perfiles(nombre, email, rol)').order('created_at', { ascending: false });
+        const { data } = await db.from('peticiones').select(sel + ', solicitante:perfiles(nombre, email, rol)').order('created_at', { ascending: false });
         pedidos = data || [];
       } else {
-        const { data } = await db.from('peticiones').select('*, libros(codigo, titulo)').eq('solicitante_id', yo.id).order('created_at', { ascending: false });
+        const { data } = await db.from('peticiones').select(sel).eq('solicitante_id', yo.id).order('created_at', { ascending: false });
         misPedidos = data || [];
       }
     }
@@ -400,69 +411,95 @@
       armarTabs();
     }
 
-    // ---------- Catálogo ----------
+    // ---------- Catálogo (obras y ejemplares) ----------
+    const MATERIAL = { B: 'Libro', M: 'Revista', S: 'Norma' };
+    const FORMATOS = ['Original', 'Copia', 'Original + CD'];
+    const etiquetaEstado = (e) => (e === 'reparacion' ? 'En reparación' : capital(e));
     let filtroEstado = '';
+    const ESTADOS_FILTRO = [['', 'Estado: todos'], ['disponible', 'Con copias disponibles'], ['prestado', 'Con copias prestadas'], ['agotado', 'Sin copias disponibles'], ['fuera', 'En reparación / baja']];
     function armarFiltros() {
-      const unicos = (campo) => [...new Set(libros.map((l) => l[campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-      const llenar = (id, titulo, valores, actual) => {
-        const s = vaciar($(id)); s.append(el('option', { value: '' }, titulo));
-        for (const v of valores) s.append(el('option', { value: v, selected: v === actual }, v));
+      const todos = obras.flatMap((o) => o.ejemplares);
+      const unicos = (lista) => [...new Set(lista.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+      const llenar = (id, titulo, valores, actual, etiqueta = (v) => v) => {
+        const sel = vaciar($(id)); sel.append(el('option', { value: '' }, titulo));
+        for (const v of valores) sel.append(el('option', { value: v, selected: v === actual }, etiqueta(v)));
       };
-      llenar('f-area', 'Todas las áreas', unicos('area'), $('f-area').value);
-      llenar('f-origen', 'Todos los orígenes', unicos('origen'), $('f-origen').value);
+      llenar('f-area', 'Área: todas', unicos(obras.map((o) => o.area)), $('f-area').value);
+      llenar('f-tipo', 'Tipo: todos', unicos(obras.map((o) => o.material)), $('f-tipo').value, (v) => MATERIAL[v] || v);
+      llenar('f-origen', 'Origen: todos', unicos(todos.map((e) => e.origen)), $('f-origen').value);
       const se = vaciar($('f-estado'));
-      for (const [v, t] of [['', 'Todos los estados'], ['disponible', 'Disponibles'], ['prestado', 'Prestados'], ['reparacion', 'En reparación'], ['baja', 'De baja']]) {
-        se.append(el('option', { value: v, selected: v === filtroEstado }, t));
-      }
+      for (const [v, t] of ESTADOS_FILTRO) se.append(el('option', { value: v, selected: v === filtroEstado }, t));
+    }
+    function cumpleEstado(o, f) {
+      if (!f) return true;
+      if (f === 'disponible') return o.disp > 0;
+      if (f === 'agotado') return o.disp === 0;
+      if (f === 'prestado') return o.ejemplares.some((e) => e.estado === 'prestado');
+      if (f === 'fuera') return o.ejemplares.some((e) => e.estado === 'reparacion' || e.estado === 'baja');
+      return true;
+    }
+    function obrasFiltradas() {
+      const q = $('filtro').value.trim().toLowerCase();
+      const fa = $('f-area').value, ft = $('f-tipo').value, fo = $('f-origen').value;
+      return obras.filter((o) => cumpleEstado(o, filtroEstado) && (!fa || o.area === fa) && (!ft || o.material === ft) &&
+        (!fo || o.ejemplares.some((e) => e.origen === fo)) &&
+        (!q || [o.codigo, o.titulo, o.autor, o.area, ...o.ejemplares.flatMap((e) => [e.codigo, e.codigo_anterior])].some((v) => (v || '').toLowerCase().includes(q))));
     }
     function pintarStats() {
-      const cuenta = (e) => libros.filter((l) => l.estado === e).length;
-      const defs = [['', 'Total de libros', libros.length, ''], ['disponible', 'Disponibles', cuenta('disponible'), 'v'], ['prestado', 'Prestados', cuenta('prestado'), 'a']];
+      const todos = obras.flatMap((o) => o.ejemplares);
+      const cuenta = (e) => todos.filter((x) => x.estado === e).length;
       const fuera = cuenta('reparacion') + cuenta('baja');
-      if (fuera) defs.push(['reparacion', 'Reparación / baja', fuera, 'r']);
+      const defs = [['', 'Obras en catálogo', obras.length, ''], ['', 'Ejemplares', todos.length, ''], ['disponible', 'Copias disponibles', cuenta('disponible'), 'v'], ['prestado', 'Copias prestadas', cuenta('prestado'), 'a']];
+      if (fuera) defs.push(['fuera', 'Reparación / baja', fuera, 'r']);
       const cont = vaciar($('stats'));
-      for (const [valor, texto, n, c] of defs) {
-        cont.append(el('button', { class: `stat ${c} ${filtroEstado === valor ? 'sel' : ''}`, onclick: () => { filtroEstado = valor; armarFiltros(); pintarCatalogo(); } },
+      defs.forEach(([valor, texto, n, c], i) => {
+        cont.append(el('button', { class: `stat ${c} ${filtroEstado === valor && (i !== 1) && (valor !== '' || i === 0) ? 'sel' : ''}`, onclick: () => { filtroEstado = valor; armarFiltros(); pintarCatalogo(); } },
           el('b', {}, n), el('span', {}, texto)));
-      }
+      });
+    }
+    function estadoObra(o) {
+      // Devuelve [clase, texto] para la etiqueta de la tarjeta / fila
+      if (o.total === 1) { const e = o.ejemplares[0].estado; return [e, etiquetaEstado(e)]; }
+      if (o.disp === o.total) return ['disponible', `${o.total} de ${o.total} disponibles`];
+      if (o.disp === 0) return ['rechazado', `0 de ${o.total} disponibles`];
+      return ['prestado', `${o.disp} de ${o.total} disponibles`];
     }
     function pintarCatalogo() {
       pintarStats();
-      const q = $('filtro').value.trim().toLowerCase();
-      const fa = $('f-area').value, fo = $('f-origen').value;
-      const lista = libros.filter((l) =>
-        (!filtroEstado || l.estado === filtroEstado) && (!fa || l.area === fa) && (!fo || l.origen === fo) &&
-        (!q || [l.codigo, l.titulo, l.autor, l.area].some((v) => (v || '').toLowerCase().includes(q))));
-      $('contador').textContent = `${lista.length} de ${libros.length} libros`;
+      const lista = obrasFiltradas();
+      $('contador').textContent = `${lista.length} de ${obras.length} obras`;
       const cont = vaciar($('lista-libros'));
       cont.className = modoVista === 'lista' ? '' : 'grilla';
       document.querySelectorAll('#alterna button').forEach((b) => b.classList.toggle('on', b.dataset.m === modoVista));
       if (modoVista === 'lista' && lista.length) { cont.append(tablaLibros(lista)); return; }
-      if (!lista.length) { cont.append(el('div', { class: 'vacio', style: 'grid-column:1/-1' }, 'No hay libros que coincidan con la búsqueda.')); return; }
-      for (const l of lista) {
-        cont.append(el('button', { class: 'libro', style: `--c:${colorArea(l.area)}`, onclick: () => verLibro(l) },
-          el('div', { class: 'titulo' }, l.titulo),
-          el('div', { class: 'autor' }, l.autor || 'Autor no indicado'),
-          el('div', { class: 'chips' }, l.area && el('span', { class: 'chip' }, l.area), l.tipo && el('span', { class: 'chip gris' }, l.tipo), l.origen && el('span', { class: 'chip gris' }, l.origen)),
-          el('div', { class: 'pie' }, el('span', { class: 'cod' }, l.codigo), el('span', { class: `estado ${l.estado}` }, l.estado === 'reparacion' ? 'En reparación' : capital(l.estado)))));
+      if (!lista.length) { cont.append(el('div', { class: 'vacio', style: 'grid-column:1/-1' }, 'No hay obras que coincidan con la búsqueda.')); return; }
+      for (const o of lista) {
+        const [clase, texto] = estadoObra(o);
+        cont.append(el('button', { class: 'libro', style: `--c:${colorArea(o.area)}`, onclick: () => verObra(o) },
+          el('div', { class: 'titulo' }, o.titulo),
+          el('div', { class: 'autor' }, o.autor || 'Autor no indicado'),
+          el('div', { class: 'chips' }, o.area && el('span', { class: 'chip' }, o.area), el('span', { class: 'chip gris' }, MATERIAL[o.material])),
+          el('div', { class: 'pie' }, el('span', { class: 'cod' }, o.codigo), el('span', { class: `estado ${clase}` }, texto))));
       }
     }
+
     // ---------- Vista de lista y exportación ----------
     let modoVista = 'tarjetas';
     try { modoVista = localStorage.getItem('tab-vista') === 'lista' ? 'lista' : 'tarjetas'; } catch (e) {}
     let orden = { campo: 'codigo', asc: true };
-    const COLUMNAS = [['codigo', 'Código'], ['titulo', 'Título'], ['autor', 'Autor'], ['area', 'Área'], ['tipo', 'Tipo'], ['origen', 'Origen'], ['estado', 'Estado']];
+    const COLUMNAS = [['codigo', 'Código'], ['titulo', 'Título'], ['autor', 'Autor'], ['area', 'Área'], ['material', 'Tipo'], ['total', 'Copias'], ['disp', 'Disponibles']];
+    const valorCol = (o, k) => (k === 'material' ? MATERIAL[o.material] : o[k]);
     function tablaLibros(lista) {
       const ord = [...lista].sort((a, b) => {
-        const r = String(a[orden.campo] || '').localeCompare(String(b[orden.campo] || ''), 'es', { numeric: true, sensitivity: 'base' });
+        const va = valorCol(a, orden.campo), vb = valorCol(b, orden.campo);
+        const r = typeof va === 'number' ? va - vb : String(va || '').localeCompare(String(vb || ''), 'es', { numeric: true, sensitivity: 'base' });
         return orden.asc ? r : -r;
       });
-      const cab = el('tr', {}, COLUMNAS.map(([k, t]) => el('th', { onclick: () => { orden = { campo: k, asc: orden.campo === k ? !orden.asc : true }; pintarCatalogo(); } },
-        t + (orden.campo === k ? (orden.asc ? ' ▲' : ' ▼') : ''))));
-      const filas = ord.map((l) => el('tr', { onclick: () => verLibro(l) },
-        el('td', { class: 'num' }, l.codigo), el('td', { class: 'tit' }, l.titulo), el('td', {}, l.autor || '—'),
-        el('td', {}, l.area || '—'), el('td', {}, l.tipo || '—'), el('td', {}, l.origen || '—'),
-        el('td', {}, el('span', { class: `estado ${l.estado}` }, l.estado === 'reparacion' ? 'En reparación' : capital(l.estado)))));
+      const cab = el('tr', {}, [...COLUMNAS.map(([k, t]) => el('th', { onclick: () => { orden = { campo: k, asc: orden.campo === k ? !orden.asc : true }; pintarCatalogo(); } },
+        t + (orden.campo === k ? (orden.asc ? ' ▲' : ' ▼') : ''))), el('th', { style: 'cursor:default' }, 'Estado')]);
+      const filas = ord.map((o) => { const [clase, texto] = estadoObra(o); return el('tr', { onclick: () => verObra(o) },
+        el('td', { class: 'num' }, o.codigo), el('td', { class: 'tit' }, o.titulo), el('td', {}, o.autor || '—'), el('td', {}, o.area || '—'),
+        el('td', {}, MATERIAL[o.material]), el('td', {}, o.total), el('td', {}, o.disp), el('td', {}, el('span', { class: `estado ${clase}` }, texto))); });
       return el('div', { class: 'planilla' }, el('table', {}, el('thead', {}, cab), el('tbody', {}, filas)));
     }
     document.querySelectorAll('#alterna button').forEach((b) => b.addEventListener('click', () => {
@@ -471,17 +508,17 @@
       pintarCatalogo();
     }));
     $('btn-csv').addEventListener('click', () => {
-      const q = $('filtro').value.trim().toLowerCase(), fa = $('f-area').value, fo = $('f-origen').value;
-      const lista = libros.filter((l) => (!filtroEstado || l.estado === filtroEstado) && (!fa || l.area === fa) && (!fo || l.origen === fo) &&
-        (!q || [l.codigo, l.titulo, l.autor, l.area].some((v) => (v || '').toLowerCase().includes(q))));
+      const lista = obrasFiltradas();
       const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-      const csv = [COLUMNAS.map(([, t]) => esc(t)).join(';'), ...lista.map((l) => COLUMNAS.map(([k]) => esc(l[k])).join(';'))].join('\r\n');
-      const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-      const a = el('a', { href: url, download: 'libros-TAB.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      aviso(`Exportados ${lista.length} libros.`);
+      const cab = ['Código', 'Código obra', 'Título', 'Autor', 'Área', 'Tipo', 'Copia', 'Formato', 'Origen', 'Estado', 'Código anterior'];
+      const filas = lista.flatMap((o) => o.ejemplares.map((e) => [e.codigo, o.codigo, o.titulo, o.autor, o.area, MATERIAL[o.material], e.copia, e.formato, e.origen, etiquetaEstado(e.estado), e.codigo_anterior]));
+      const csv = [cab.map(esc).join(';'), ...filas.map((f) => f.map(esc).join(';'))].join('\r\n');
+      const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+      const a = el('a', { href: url, download: 'catalogo-TAB.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      aviso(`Exportados ${filas.length} ejemplares.`);
     });
-    ['filtro'].forEach((id) => $(id).addEventListener('input', pintarCatalogo));
-    ['f-estado', 'f-area', 'f-origen'].forEach((id) => $(id).addEventListener('change', () => { if (id === 'f-estado') filtroEstado = $('f-estado').value; pintarCatalogo(); }));
+    $('filtro').addEventListener('input', pintarCatalogo);
+    ['f-estado', 'f-area', 'f-tipo', 'f-origen'].forEach((id) => $(id).addEventListener('change', () => { if (id === 'f-estado') filtroEstado = $('f-estado').value; pintarCatalogo(); }));
 
     // ---------- Modal ----------
     function abrirModal(titulo, cuerpo, subtitulo) {
@@ -496,117 +533,189 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModal(); });
 
     const dato = (k, v) => [el('dt', {}, k), el('dd', {}, v || '—')];
+    const obraPorId = (id) => obras.find((o) => o.id === id);
+    const pedidoActivo = (lista, o) => lista.find((p) => ['solicitado', 'aprobado', 'entregado'].includes(p.estado) && o.ejemplares.some((e) => e.id === p.ejemplar_id));
 
-    async function verLibro(l) {
+    async function verObra(o) {
       const cuerpo = el('div');
+      const [clase, texto] = estadoObra(o);
       cuerpo.append(el('dl', { class: 'datos' },
-        dato('Estado', el('span', { class: `estado ${l.estado}` }, l.estado === 'reparacion' ? 'En reparación' : capital(l.estado))),
-        dato('Código', l.codigo), dato('Autor', l.autor), dato('Área', l.area), dato('Tipo', l.tipo), dato('Origen', l.origen)));
+        dato('Disponibilidad', el('span', { class: `estado ${clase}` }, texto)),
+        dato('Código', o.codigo), dato('Autor', o.autor), dato('Área', o.area), dato('Tipo', MATERIAL[o.material])));
 
-      if (yo.rol === 'docente' || yo.rol === 'estudiante') {
-        const pend = misPedidos.find((p) => p.libro_id === l.id && ['solicitado', 'aprobado', 'entregado'].includes(p.estado));
-        if (pend) cuerpo.append(el('div', { class: 'aviso' }, `Ya tenés un pedido para este libro (${pend.estado}).`));
-        else if (l.estado === 'disponible') cuerpo.append(formSolicitud(l));
-        else cuerpo.append(el('div', { class: 'aviso' }, 'Este libro no está disponible en este momento.'));
+      // Solicitud (docentes y estudiantes)
+      if (!esGestion()) {
+        const pend = pedidoActivo(misPedidos, o);
+        const libre = o.ejemplares.find((e) => e.estado === 'disponible');
+        if (pend) cuerpo.append(el('div', { class: 'aviso' }, `Ya tenés un pedido para esta obra (${pend.estado}).`));
+        else if (libre) cuerpo.append(formSolicitud(o, libre));
+        else cuerpo.append(el('div', { class: 'aviso' }, 'No hay copias disponibles en este momento.'));
       }
+
+      // Ejemplares
+      const bloque = el('div', { class: 'bloque' }, el('h4', {}, `Ejemplares (${o.total})`));
+      const previos = {};
+      let movs = [];
+      if (esGestion()) {
+        const ids = o.ejemplares.map((e) => e.id);
+        const [pr, mv] = await Promise.all([
+          db.from('prestamos_previos').select('ejemplar_id, detalle').in('ejemplar_id', ids),
+          db.from('movimientos').select('accion, observaciones, created_at, ejemplar_id').in('ejemplar_id', ids).order('created_at', { ascending: false }).limit(8)
+        ]);
+        for (const x of pr.data || []) previos[x.ejemplar_id] = x.detalle;
+        movs = mv.data || [];
+      }
+      for (const e of o.ejemplares) {
+        const linea = el('div', { class: 'ejemplar' },
+          el('div', { class: 'fila entre' },
+            el('div', {}, el('b', {}, e.codigo), el('span', { class: 'suave' }, ` · ${e.formato || 'Original'}${e.origen ? ' · ' + e.origen : ''}`),
+              e.codigo_anterior && el('div', { class: 'cod' }, 'Código anterior: ' + e.codigo_anterior)),
+            el('span', { class: `estado ${e.estado}` }, etiquetaEstado(e.estado))));
+        if (e.notas) linea.append(el('div', { class: 'suave', style: 'font-size:.8rem' }, e.notas));
+        if (previos[e.id]) linea.append(el('div', { class: 'aviso', style: 'margin-top:.35rem' }, 'Registro de la planilla: ' + previos[e.id]));
+        if (esGestion()) {
+          const sel = el('select', { style: 'max-width:160px' }, ESTADOS_LIBRO.map((x) => el('option', { value: x, selected: x === e.estado }, etiquetaEstado(x))));
+          linea.append(el('div', { class: 'acciones', style: 'margin-top:.45rem' }, sel,
+            el('button', { class: 'sec', onclick: () => cambiarEstado(o, e, sel.value) }, 'Guardar estado'),
+            el('button', { class: 'sec', onclick: () => formEjemplar(o, e) }, 'Editar'),
+            el('button', { class: 'rojo', onclick: () => eliminarEjemplar(o, e) }, 'Eliminar')));
+        }
+        bloque.append(linea);
+      }
+      cuerpo.append(bloque);
 
       if (esGestion()) {
-        const sel = el('select', {}, ESTADOS_LIBRO.map((e) => el('option', { value: e, selected: e === l.estado }, e === 'reparacion' ? 'En reparación' : capital(e))));
-        const bloqueGestion = el('div', { class: 'bloque' }, el('h4', {}, 'Gestión del libro'),
-          el('div', { class: 'fila' }, sel,
-            el('button', { onclick: () => cambiarEstadoLibro(l, sel.value) }, 'Guardar estado')),
-          el('div', { class: 'acciones' },
-            el('button', { class: 'sec', onclick: () => formLibro(l) }, 'Editar datos'),
-            el('button', { class: 'rojo', onclick: () => eliminarLibro(l) }, 'Eliminar')));
-        cuerpo.append(bloqueGestion);
-
-        const hist = el('div', { class: 'bloque' }, el('h4', {}, 'Historial y préstamo anterior'), el('div', { class: 'suave' }, 'Cargando…'));
-        cuerpo.append(hist);
-        const [prev, movs] = await Promise.all([
-          db.from('prestamos_previos').select('detalle').eq('libro_id', l.id).maybeSingle(),
-          db.from('movimientos').select('accion, observaciones, created_at').eq('libro_id', l.id).order('created_at', { ascending: false }).limit(8)
-        ]);
-        vaciar(hist); hist.append(el('h4', {}, 'Historial y préstamo anterior'));
-        if (prev.data) hist.append(el('div', { class: 'aviso' }, 'Registro de la planilla: ' + prev.data.detalle));
-        for (const m of movs.data || []) hist.append(el('div', { class: 'linea-mov' }, `${fechaCorta(m.created_at)} · ${capital(m.accion)}${m.observaciones ? ' — ' + m.observaciones : ''}`));
-        if (!prev.data && !(movs.data || []).length) hist.append(el('div', { class: 'suave' }, 'Sin movimientos registrados.'));
+        cuerpo.append(el('div', { class: 'bloque' }, el('h4', {}, 'Gestión de la obra'),
+          el('div', { class: 'acciones', style: 'margin-top:0' },
+            el('button', { onclick: () => formEjemplar(o, null) }, '+ Agregar copia'),
+            el('button', { class: 'sec', onclick: () => formObra(o) }, 'Editar obra'),
+            el('button', { class: 'rojo', onclick: () => eliminarObra(o) }, 'Eliminar obra'))));
+        if (movs.length) {
+          const h = el('div', { class: 'bloque' }, el('h4', {}, 'Últimos movimientos'));
+          for (const m of movs) { const e = o.ejemplares.find((x) => x.id === m.ejemplar_id); h.append(el('div', { class: 'linea-mov' }, `${fechaCorta(m.created_at)} · ${e ? e.codigo : ''} · ${capital(m.accion)}${m.observaciones ? ' — ' + m.observaciones : ''}`)); }
+          cuerpo.append(h);
+        }
       }
-      abrirModal(l.titulo, cuerpo, l.autor);
+      abrirModal(o.titulo, cuerpo, o.autor);
     }
 
-    function formSolicitud(l) {
+    function formSolicitud(o, libre) {
       const retiro = el('input', { type: 'date', value: hoyISO(1), min: hoyISO() });
       const devol = el('input', { type: 'date', value: hoyISO(15), min: hoyISO() });
       const motivo = el('textarea', { rows: 2, placeholder: 'Ej.: unidad curricular, trabajo o tesis (opcional)' });
       const btn = el('button', { onclick: async () => {
         if (devol.value < retiro.value) return aviso('La devolución no puede ser anterior al retiro.', true);
         btn.disabled = true;
-        const { error } = await db.from('peticiones').insert({ solicitante_id: yo.id, libro_id: l.id, motivo: motivo.value.trim() || null, fecha_retiro: retiro.value, fecha_devolucion: devol.value });
+        const { error } = await db.from('peticiones').insert({ solicitante_id: yo.id, ejemplar_id: libre.id, motivo: motivo.value.trim() || null, fecha_retiro: retiro.value, fecha_devolucion: devol.value });
         if (error) { btn.disabled = false; return aviso('No se pudo enviar el pedido.', true); }
         cerrarModal(); aviso('Pedido enviado. La secretaría lo va a revisar.');
         await cargarPedidos(); armarTabs();
       } }, 'Solicitar préstamo');
-      return el('div', { class: 'bloque' }, el('h4', {}, 'Solicitar este libro'),
+      return el('div', { class: 'bloque' }, el('h4', {}, 'Solicitar esta obra'),
         el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Retiro'), retiro), el('div', {}, el('label', {}, 'Devolución'), devol)),
         el('label', {}, 'Motivo'), motivo, el('div', { style: 'margin-top:.9rem' }, btn));
     }
 
-    async function cambiarEstadoLibro(l, nuevo) {
-      if (nuevo === l.estado) return aviso('El estado ya es ese.');
-      const { error } = await db.from('libros').update({ estado: nuevo }).eq('id', l.id);
+    async function cambiarEstado(o, e, nuevo) {
+      if (nuevo === e.estado) return aviso('El estado ya es ese.');
+      const { error } = await db.from('ejemplares').update({ estado: nuevo }).eq('id', e.id);
       if (error) return aviso('No se pudo cambiar el estado.', true);
-      if (nuevo === 'reparacion' || nuevo === 'baja') await db.from('movimientos').insert({ libro_id: l.id, accion: nuevo, realizado_por: yo.id });
-      if (nuevo === 'disponible') await db.from('prestamos_previos').delete().eq('libro_id', l.id);
-      cerrarModal(); aviso('Estado actualizado.'); await cargarLibros();
+      if (nuevo === 'reparacion' || nuevo === 'baja') await db.from('movimientos').insert({ ejemplar_id: e.id, accion: nuevo, realizado_por: yo.id });
+      if (nuevo === 'disponible') await db.from('prestamos_previos').delete().eq('ejemplar_id', e.id);
+      cerrarModal(); aviso(`${e.codigo}: estado actualizado.`); await cargarLibros();
     }
-    async function eliminarLibro(l) {
-      if (!confirm(`¿Eliminar "${l.titulo}" (${l.codigo}) del catálogo? Esta acción no se puede deshacer.`)) return;
-      const { error } = await db.from('libros').delete().eq('id', l.id);
+    async function eliminarEjemplar(o, e) {
+      const ultima = o.total === 1;
+      if (!confirm(ultima ? `"${e.codigo}" es la única copia: se eliminará también la obra "${o.titulo}". Esta acción no se puede deshacer. ¿Continuar?` : `¿Eliminar la copia ${e.codigo}? Esta acción no se puede deshacer.`)) return;
+      const { error } = ultima ? await db.from('obras').delete().eq('id', o.id) : await db.from('ejemplares').delete().eq('id', e.id);
       if (error) return aviso('No se pudo eliminar (puede tener pedidos asociados).', true);
-      cerrarModal(); aviso('Libro eliminado.'); await cargarLibros();
+      cerrarModal(); aviso('Eliminado.'); await cargarLibros();
+    }
+    async function eliminarObra(o) {
+      if (!confirm(`¿Eliminar "${o.titulo}" (${o.codigo}) con sus ${o.total} copia(s)? Esta acción no se puede deshacer.`)) return;
+      const { error } = await db.from('obras').delete().eq('id', o.id);
+      if (error) return aviso('No se pudo eliminar (puede tener pedidos asociados).', true);
+      cerrarModal(); aviso('Obra eliminada.'); await cargarLibros();
     }
 
-    function formLibro(l) {
-      const nuevo = !l;
-      const campos = {
-        codigo: el('input', { value: l ? l.codigo : proximoCodigo(), required: true }),
-        titulo: el('input', { value: l ? l.titulo : '', required: true }),
-        autor: el('input', { value: l ? l.autor || '' : '' }),
-        area: el('input', { value: l ? l.area || '' : '', list: 'dl-areas' }),
-        tipo: el('input', { value: l ? l.tipo || '' : 'Original', list: 'dl-tipos' }),
-        origen: el('input', { value: l ? l.origen || '' : 'Biblioteca', list: 'dl-origenes' })
+    const listaDatos = (id, valores) => el('datalist', { id }, [...new Set(valores.filter(Boolean))].map((v) => el('option', { value: v })));
+    function proximoCodigoObra(material) {
+      const n = Math.max(0, ...obras.filter((o) => o.material === material).map((o) => parseInt(o.codigo.slice(1), 10) || 0));
+      return material + String(n + 1).padStart(3, '0');
+    }
+
+    // Alta de obra nueva (con N copias) o edición de una obra existente
+    function formObra(o) {
+      const nueva = !o;
+      const c = {
+        material: el('select', { disabled: !nueva }, Object.entries(MATERIAL).map(([k, t]) => el('option', { value: k, selected: o && o.material === k }, t))),
+        titulo: el('input', { value: o ? o.titulo : '', required: true }),
+        autor: el('input', { value: o ? o.autor || '' : '' }),
+        area: el('input', { value: o ? o.area || '' : '', list: 'dl-areas' }),
+        copias: el('input', { type: 'number', min: 1, max: 50, value: 1 }),
+        formato: el('select', {}, FORMATOS.map((f) => el('option', { value: f }, f))),
+        origen: el('input', { value: 'Biblioteca', list: 'dl-origenes' })
       };
-      const lista = (id, campo) => el('datalist', { id }, [...new Set(libros.map((x) => x[campo]).filter(Boolean))].map((v) => el('option', { value: v })));
-      const f = el('form', { onsubmit: async (e) => {
-        e.preventDefault();
-        const v = Object.fromEntries(Object.entries(campos).map(([k, i]) => [k, i.value.trim() || null]));
-        const op = nuevo ? db.from('libros').insert({ ...v, estado: 'disponible' }) : db.from('libros').update(v).eq('id', l.id);
-        const { error } = await op;
-        if (error) return aviso(error.code === '23505' ? 'Ya existe un libro con ese código.' : 'No se pudo guardar.', true);
-        cerrarModal(); aviso(nuevo ? 'Libro agregado.' : 'Cambios guardados.'); await cargarLibros();
+      const f = el('form', { onsubmit: async (ev) => {
+        ev.preventDefault();
+        const datos = { titulo: c.titulo.value.trim(), autor: c.autor.value.trim() || null, area: c.area.value.trim() || null };
+        if (!nueva) {
+          const { error } = await db.from('obras').update(datos).eq('id', o.id);
+          if (error) return aviso('No se pudo guardar.', true);
+          cerrarModal(); aviso('Cambios guardados.'); return cargarLibros();
+        }
+        const material = c.material.value, codigo = proximoCodigoObra(material);
+        const { data: nueva_obra, error } = await db.from('obras').insert({ ...datos, material, codigo }).select('id').single();
+        if (error) return aviso('No se pudo crear la obra.', true);
+        const n = Math.max(1, Math.min(50, parseInt(c.copias.value, 10) || 1));
+        const filas = Array.from({ length: n }, (_, i) => ({ obra_id: nueva_obra.id, copia: i + 1, codigo: `${codigo}-${i + 1}`, formato: c.formato.value, origen: c.origen.value.trim() || null }));
+        const { error: e2 } = await db.from('ejemplares').insert(filas);
+        if (e2) { await db.from('obras').delete().eq('id', nueva_obra.id); return aviso('No se pudieron crear las copias.', true); }
+        cerrarModal(); aviso(`Agregado ${codigo} con ${n} copia(s).`); await cargarLibros();
       } },
-        el('label', {}, 'Código'), campos.codigo, el('label', {}, 'Título'), campos.titulo, el('label', {}, 'Autor'), campos.autor,
-        el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Área'), campos.area), el('div', {}, el('label', {}, 'Tipo'), campos.tipo)),
-        el('label', {}, 'Origen'), campos.origen,
-        lista('dl-areas', 'area'), lista('dl-tipos', 'tipo'), lista('dl-origenes', 'origen'),
-        el('div', { class: 'fila', style: 'margin-top:1rem' }, el('button', { type: 'submit' }, nuevo ? 'Agregar al catálogo' : 'Guardar cambios'), el('button', { type: 'button', class: 'sec', onclick: cerrarModal }, 'Cancelar')));
-      abrirModal(nuevo ? 'Agregar libro' : 'Editar libro', f);
+        el('label', {}, 'Tipo'), c.material, el('label', {}, 'Título'), c.titulo, el('label', {}, 'Autor'), c.autor, el('label', {}, 'Área'), c.area,
+        nueva && el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Cantidad de copias'), c.copias), el('div', {}, el('label', {}, 'Formato'), c.formato)),
+        nueva && [el('label', {}, 'Origen'), c.origen],
+        listaDatos('dl-areas', obras.map((x) => x.area)), listaDatos('dl-origenes', obras.flatMap((x) => x.ejemplares.map((e) => e.origen))),
+        el('div', { class: 'fila', style: 'margin-top:1rem' }, el('button', { type: 'submit' }, nueva ? 'Agregar al catálogo' : 'Guardar cambios'), el('button', { type: 'button', class: 'sec', onclick: cerrarModal }, 'Cancelar')));
+      abrirModal(nueva ? 'Agregar al catálogo' : 'Editar obra', f, nueva ? 'El código se asigna solo (B, M o S + número).' : o.codigo);
     }
-    function proximoCodigo() {
-      const n = Math.max(0, ...libros.map((l) => parseInt((l.codigo.match(/(\d+)$/) || [])[1] || 0, 10)));
-      return 'LIB-' + String(n + 1).padStart(3, '0');
+    // Alta o edición de un ejemplar
+    function formEjemplar(o, e) {
+      const nuevo = !e;
+      const c = {
+        formato: el('select', {}, [...new Set([...FORMATOS, e && e.formato])].filter(Boolean).map((f) => el('option', { value: f, selected: e && e.formato === f }, f))),
+        origen: el('input', { value: e ? e.origen || '' : 'Biblioteca', list: 'dl-origenes' }),
+        notas: el('textarea', { rows: 2, placeholder: 'Opcional' }, e && e.notas ? e.notas : '')
+      };
+      const f = el('form', { onsubmit: async (ev) => {
+        ev.preventDefault();
+        const v = { formato: c.formato.value, origen: c.origen.value.trim() || null, notas: c.notas.value.trim() || null };
+        let error;
+        if (nuevo) {
+          const copia = Math.max(0, ...o.ejemplares.map((x) => x.copia)) + 1;
+          ({ error } = await db.from('ejemplares').insert({ ...v, obra_id: o.id, copia, codigo: `${o.codigo}-${copia}` }));
+        } else ({ error } = await db.from('ejemplares').update(v).eq('id', e.id));
+        if (error) return aviso('No se pudo guardar.', true);
+        cerrarModal(); aviso(nuevo ? 'Copia agregada.' : 'Cambios guardados.'); await cargarLibros();
+      } },
+        el('label', {}, 'Formato'), c.formato, el('label', {}, 'Origen'), c.origen, el('label', {}, 'Notas'), c.notas,
+        listaDatos('dl-origenes', obras.flatMap((x) => x.ejemplares.map((y) => y.origen))),
+        el('div', { class: 'fila', style: 'margin-top:1rem' }, el('button', { type: 'submit' }, nuevo ? 'Agregar copia' : 'Guardar cambios'), el('button', { type: 'button', class: 'sec', onclick: cerrarModal }, 'Cancelar')));
+      abrirModal(nuevo ? `Nueva copia de ${o.codigo}` : `Editar ${e.codigo}`, f, o.titulo);
     }
-    $('btn-nuevo').addEventListener('click', () => formLibro(null));
+    $('btn-nuevo').addEventListener('click', () => formObra(null));
 
     // ---------- Mis pedidos ----------
+    const tituloPedido = (p) => (p.ejemplares && p.ejemplares.obras ? p.ejemplares.obras.titulo : 'Libro');
     function pintarMis() {
       const c = vaciar($('vista-mis'));
-      c.append(el('h2', {}, 'Mis pedidos'), el('p', { class: 'suave' }, 'Para pedir un libro, buscalo en el catálogo y tocá «Solicitar préstamo».'));
+      c.append(el('h2', {}, 'Mis pedidos'), el('p', { class: 'suave' }, 'Para pedir un libro o revista, buscalo en el catálogo y tocá «Solicitar préstamo».'));
       if (!misPedidos.length) { c.append(el('div', { class: 'card vacio' }, 'Todavía no hiciste ningún pedido.')); return; }
       for (const p of misPedidos) {
         c.append(el('div', { class: 'item' },
-          el('div', { class: 'fila entre' }, el('h3', {}, p.libros ? p.libros.titulo : 'Libro'), el('span', { class: `estado ${p.estado}` }, capital(p.estado))),
-          el('div', { class: 'suave' }, `${p.libros ? p.libros.codigo : ''} · Retiro ${fechaCorta(p.fecha_retiro)} · Devolución ${fechaCorta(p.fecha_devolucion)}`),
+          el('div', { class: 'fila entre' }, el('h3', {}, tituloPedido(p)), el('span', { class: `estado ${p.estado}` }, capital(p.estado))),
+          el('div', { class: 'suave' }, `${p.ejemplares ? p.ejemplares.codigo : ''} · Retiro ${fechaCorta(p.fecha_retiro)} · Devolución ${fechaCorta(p.fecha_devolucion)}`),
           p.motivo && el('div', {}, 'Motivo: ' + p.motivo),
           p.comentario_gestion && el('div', { class: 'aviso', style: 'margin-top:.5rem' }, 'Secretaría: ' + p.comentario_gestion)));
       }
@@ -633,10 +742,20 @@
           acc.append(el('button', { class: 'verde', onclick: () => resolverPedido(p, 'devuelto') }, 'Registrar devolución'));
         }
         const s = p.solicitante;
+        const obraP = p.ejemplares ? obraPorId(p.ejemplares.obra_id) : null;
+        if (obraP && (p.estado === 'solicitado' || p.estado === 'aprobado')) {
+          const opciones = obraP.ejemplares.filter((e) => e.estado === 'disponible' || e.id === p.ejemplar_id);
+          if (opciones.length > 1) {
+            acc.append(el('select', { style: 'max-width:200px', title: 'Copia asignada', onchange: async (ev) => {
+              const { error } = await db.from('peticiones').update({ ejemplar_id: ev.target.value }).eq('id', p.id);
+              aviso(error ? 'No se pudo cambiar la copia.' : 'Copia reasignada.', !!error); await cargarPedidos(); pintarPedidos();
+            } }, opciones.map((e) => el('option', { value: e.id, selected: e.id === p.ejemplar_id }, `Copia ${e.codigo}`))));
+          }
+        }
         c.append(el('div', { class: 'item' },
-          el('div', { class: 'fila entre' }, el('h3', {}, p.libros ? p.libros.titulo : 'Libro'), el('span', { class: `estado ${p.estado}` }, capital(p.estado))),
+          el('div', { class: 'fila entre' }, el('h3', {}, tituloPedido(p)), el('span', { class: `estado ${p.estado}` }, capital(p.estado))),
           el('div', {}, `${nombreMostrar(s)} · ${s ? s.email : ''} · ${s ? ROLES[s.rol] || s.rol : ''}`),
-          el('div', { class: 'suave' }, `${p.libros ? p.libros.codigo : ''} · Pedido ${fechaCorta(p.created_at)} · Retiro ${fechaCorta(p.fecha_retiro)} · Devolución ${fechaCorta(p.fecha_devolucion)}`),
+          el('div', { class: 'suave' }, `${p.ejemplares ? p.ejemplares.codigo : ''} · Pedido ${fechaCorta(p.created_at)} · Retiro ${fechaCorta(p.fecha_retiro)} · Devolución ${fechaCorta(p.fecha_devolucion)}`),
           p.motivo && el('div', {}, 'Motivo: ' + p.motivo),
           p.comentario_gestion && el('div', { class: 'suave' }, 'Comentario: ' + p.comentario_gestion),
           acc));
@@ -648,15 +767,15 @@
         comentario = prompt('Motivo del rechazo o cancelación (se muestra al solicitante):');
         if (comentario === null) return;
       }
-      const libro = libros.find((l) => l.id === p.libro_id);
-      if (nuevo === 'entregado' && libro && libro.estado !== 'disponible' && !confirm(`El libro figura como "${libro.estado}". ¿Registrar la entrega igual?`)) return;
+      const ej = obras.flatMap((o) => o.ejemplares).find((x) => x.id === p.ejemplar_id);
+      if (nuevo === 'entregado' && ej && ej.estado !== 'disponible' && !confirm(`La copia ${ej.codigo} figura como "${ej.estado}". ¿Registrar la entrega igual?`)) return;
       const cambios = { estado: nuevo };
       if (comentario) cambios.comentario_gestion = comentario;
       const { error } = await db.from('peticiones').update(cambios).eq('id', p.id);
       if (error) return aviso('No se pudo actualizar el pedido.', true);
-      if (nuevo === 'entregado') await db.from('libros').update({ estado: 'prestado' }).eq('id', p.libro_id);
-      if (nuevo === 'devuelto') await db.from('libros').update({ estado: 'disponible' }).eq('id', p.libro_id);
-      await db.from('movimientos').insert({ peticion_id: p.id, libro_id: p.libro_id, accion: nuevo, realizado_por: yo.id, observaciones: comentario });
+      if (nuevo === 'entregado') await db.from('ejemplares').update({ estado: 'prestado' }).eq('id', p.ejemplar_id);
+      if (nuevo === 'devuelto') await db.from('ejemplares').update({ estado: 'disponible' }).eq('id', p.ejemplar_id);
+      await db.from('movimientos').insert({ peticion_id: p.id, ejemplar_id: p.ejemplar_id, accion: nuevo, realizado_por: yo.id, observaciones: comentario });
       aviso('Pedido actualizado.');
       await cargarLibros(); await cargarPedidos(); pintarPedidos(); armarTabs();
     }

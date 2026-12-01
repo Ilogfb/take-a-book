@@ -1,3 +1,4 @@
+-- NOTA: este archivo es el esquema inicial. El estado actual (obras + ejemplares) lo define migracion-obras-ejemplares.sql, que se aplicó encima.
 -- Take a Book (TAB): esquema para Supabase (solo libros, proyecto independiente de StockLab)
 -- Ejecutar en el SQL Editor del proyecto "take-a-book".
 -- Ingreso: @utec.edu.uy (docentes/colaboradores) y @estudiantes.utec.edu.uy (estudiantes).
