@@ -138,6 +138,8 @@
     dl.datos dt { color: var(--suave); font-size: .82rem; } dl.datos dd { margin: 0; font-weight: 500; }
     .bloque { border-top: 1px solid var(--linea); margin-top: 1rem; padding-top: 1rem; }
     .bloque h4 { margin: 0 0 .5rem; font-size: .76rem; text-transform: uppercase; letter-spacing: .5px; color: var(--suave); }
+    #ver-como { width: auto; max-width: 170px; padding: .3rem .5rem; font-size: .85rem; }
+    .banner-vista { display: flex; gap: .75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: .8rem; border: 1px solid var(--acento); }
     .aviso { background: var(--ambar-cl); color: var(--ambar); padding: .6rem .8rem; border-radius: 8px; font-size: .88rem; }
     .linea-mov { font-size: .85rem; padding: .25rem 0; border-bottom: 1px dashed var(--linea); }
     .ejemplar { padding: .6rem 0; border-bottom: 1px dashed var(--linea); } .ejemplar:last-child { border-bottom: 0; }
@@ -160,6 +162,7 @@
       <div id="usuario" class="usuario oculto">
         <span>Hola, <b id="nombre"></b></span>
         <span class="rol" id="rol"></span>
+        <select id="ver-como" class="oculto" title="Ver la app como otro rol (solo cambia la pantalla, no tus permisos)" aria-label="Ver como"></select>
         <button id="btn-instalar" class="sec oculto">Instalar app</button>
         <button id="btn-salir" class="sec">Salir</button>
       </div>
@@ -203,6 +206,7 @@
 
     <!-- ================= APP ================= -->
     <section id="pantalla-app" class="oculto">
+      <div id="banner-vista" class="aviso oculto banner-vista" role="status"></div>
       <nav class="tabs" id="tabs"></nav>
 
       <!-- Catálogo -->
@@ -289,8 +293,13 @@
     let usuarios = [];
     let vistaActual = 'catalogo';
     let correoActual = '';
-    const esGestion = () => yo && (yo.rol === 'admin' || yo.rol === 'gestion');
-    const esAdmin = () => yo && yo.rol === 'admin';
+    // "Ver como": el administrador puede previsualizar la app con la interfaz de otro rol.
+    // Es solo de pantalla: los permisos reales en la base siguen siendo los del rol verdadero.
+    let rolVista = null;
+    try { rolVista = sessionStorage.getItem('tab-ver-como') || null; } catch (e) { /* sin almacenamiento */ }
+    const rolEfectivo = () => (yo && yo.rol === 'admin' && rolVista && ROLES[rolVista]) ? rolVista : (yo && yo.rol);
+    const esGestion = () => ['admin', 'gestion'].includes(rolEfectivo());
+    const esAdmin = () => rolEfectivo() === 'admin';
 
     function aviso(texto, error = false) {
       const a = $('aviso-flotante');
@@ -350,12 +359,44 @@
       yo = perfil;
       $('nombre').textContent = nombreMostrar(perfil);
       $('rol').textContent = ROLES[perfil.rol] || perfil.rol;
+      armarVerComo();
       $('usuario').classList.remove('oculto');
       $('pantalla-login').classList.add('oculto');
       $('pantalla-app').classList.remove('oculto');
       $('btn-nuevo').classList.toggle('oculto', !esGestion());
+      pintarBannerVista();
       await cargarLibros();
       await cargarPedidos();
+      armarTabs();
+      irA('catalogo');
+    }
+
+    // ---------- Ver como (solo administrador) ----------
+    function armarVerComo() {
+      const sel = $('ver-como'); vaciar(sel);
+      if (!yo || yo.rol !== 'admin') { sel.classList.add('oculto'); rolVista = null; return; }
+      sel.append(el('option', { value: '' }, 'Ver como…'));
+      for (const [v, t] of Object.entries(ROLES)) if (v !== 'admin') sel.append(el('option', { value: v, selected: v === rolVista }, t));
+      sel.value = rolVista || '';
+      sel.classList.remove('oculto');
+      sel.onchange = () => cambiarVista(sel.value || null);
+    }
+    function pintarBannerVista() {
+      const b = $('banner-vista'); vaciar(b);
+      const activo = yo && yo.rol === 'admin' && rolVista && ROLES[rolVista];
+      b.classList.toggle('oculto', !activo);
+      if (!activo) return;
+      b.append(el('span', {}, `Estás viendo la app como ${ROLES[rolVista]} (vista de prueba). Tus permisos reales siguen siendo los de administrador.`),
+        el('button', { class: 'sec', onclick: () => cambiarVista(null) }, 'Volver a Administrador'));
+    }
+    async function cambiarVista(nuevo) {
+      rolVista = nuevo;
+      try { nuevo ? sessionStorage.setItem('tab-ver-como', nuevo) : sessionStorage.removeItem('tab-ver-como'); } catch (e) { /* sin almacenamiento */ }
+      $('ver-como').value = nuevo || '';
+      $('btn-nuevo').classList.toggle('oculto', !esGestion());
+      pintarBannerVista();
+      await cargarPedidos();
+      pintarCatalogo();
       armarTabs();
       irA('catalogo');
     }
