@@ -468,7 +468,7 @@
       } else defs.push(['mis', 'Mis pedidos']);
       if (puedeVerAcceso()) {
         defs.push(['normas', 'Normas UNIT']);
-        defs.push(['sugerir', esGestion() ? 'Material pedido' : 'Pedir material', esGestion() ? sugerencias.filter((x) => x.estado === 'pendiente').length : 0]);
+        defs.push(['sugerir', esGestion() ? 'Material solicitado' : 'Solicitud de material', esGestion() ? sugerencias.filter((x) => x.estado === 'pendiente').length : 0]);
       }
       if (esAdmin()) defs.push(['usuarios', 'Usuarios']);
       for (const [id, texto, n] of defs) {
@@ -870,7 +870,10 @@
     let sugerencias = [];
     let filtroSug = 'pendiente';
     const TIPOS_SUG = { libro: 'Libro', revista: 'Revista', norma: 'Norma' };
-    const ESTADOS_SUG = { pendiente: 'Pendiente', en_estudio: 'En estudio', aprobada: 'Aprobada', adquirida: 'Adquirida', rechazada: 'Rechazada' };
+    const ESTADOS_SUG = { pendiente: 'Pendiente', en_estudio: 'En evaluación', aprobada: 'Aprobada', adquirida: 'Adquirida', rechazada: 'Rechazada' };
+    const MONEDAS = { UYU: 'Pesos uruguayos ($U)', USD: 'Dólares estadounidenses (US$)', EUR: 'Euros (€)' };
+    const SIMBOLO = { UYU: '$U', USD: 'US$', EUR: '€' };
+    const precioTexto = (x) => (x.precio == null ? null : `${SIMBOLO[x.moneda] || x.moneda || ''} ${Number(x.precio).toLocaleString('es-UY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim());
     const CLASE_SUG = { pendiente: 'solicitado', en_estudio: 'solicitado', aprobada: 'aprobado', adquirida: 'devuelto', rechazada: 'rechazado' };
     async function cargarSugerencias() {
       if (!puedeVerAcceso()) { sugerencias = []; return; }
@@ -881,58 +884,65 @@
     }
     const referenciaEl = (r) => (/^https:\/\//.test(r || '') ? el('a', { href: r, target: '_blank', rel: 'noopener noreferrer' }, r) : r);
     function detalleSug(x) {
-      return [el('div', { class: 'suave' }, [x.autor, x.referencia && referenciaEl(x.referencia)].filter(Boolean).flatMap((t, i) => (i ? [' · ', t] : [t]))),
-        x.motivo && el('div', {}, 'Para: ' + x.motivo)];
+      const partes = [x.autor, x.referencia && referenciaEl(x.referencia)].filter(Boolean).flatMap((t, i) => (i ? [' · ', t] : [t]));
+      return [partes.length ? el('div', { class: 'suave' }, partes) : null,
+        precioTexto(x) && el('div', {}, 'Precio estimado: ' + precioTexto(x)),
+        x.motivo && el('div', {}, 'Justificación: ' + x.motivo)];
     }
     function formSugerencia() {
       const tipo = el('select', {}, Object.entries(TIPOS_SUG).map(([v, t]) => el('option', { value: v }, t)));
-      const titulo = el('input', { type: 'text', maxlength: 300, placeholder: 'Ej.: ISO 9001:2015, o el título del libro' });
-      const autor = el('input', { type: 'text', maxlength: 300, placeholder: 'Autor, editorial o entidad que emite la norma' });
-      const ref = el('input', { type: 'text', maxlength: 500, placeholder: 'ISBN, código de la norma o enlace' });
-      const motivo = el('textarea', { rows: 3, maxlength: 1000, placeholder: 'Unidad curricular, proyecto o curso donde se va a usar' });
+      const titulo = el('input', { type: 'text', maxlength: 300, placeholder: 'Título de la obra o código de la norma (por ejemplo, ISO 9001:2015)' });
+      const autor = el('input', { type: 'text', maxlength: 300, placeholder: 'Autor, editorial o entidad emisora' });
+      const ref = el('input', { type: 'text', maxlength: 500, placeholder: 'ISBN, edición o enlace de referencia' });
+      const precio = el('input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', placeholder: '0,00' });
+      const moneda = el('select', {}, Object.entries(MONEDAS).map(([v, t]) => el('option', { value: v }, t)));
+      const motivo = el('textarea', { rows: 3, maxlength: 1000, placeholder: 'Unidad curricular, proyecto o actividad en que será utilizado' });
       const btn = el('button', { onclick: async () => {
-        if (titulo.value.trim().length < 3) return aviso('Escribí el título o el código de lo que pedís.', true);
+        if (titulo.value.trim().length < 3) return aviso('Debe indicar el título de la obra o el código de la norma.', true);
+        const monto = precio.value === '' ? null : Number(precio.value);
+        if (monto != null && (!Number.isFinite(monto) || monto < 0)) return aviso('El precio estimado debe ser un monto válido.', true);
         btn.disabled = true;
-        const { error } = await db.from('sugerencias').insert({ solicitante_id: yo.id, tipo: tipo.value, titulo: titulo.value.trim(), autor: autor.value.trim() || null, referencia: ref.value.trim() || null, motivo: motivo.value.trim() || null });
+        const { error } = await db.from('sugerencias').insert({ solicitante_id: yo.id, tipo: tipo.value, titulo: titulo.value.trim(), autor: autor.value.trim() || null, referencia: ref.value.trim() || null, precio: monto, moneda: monto == null ? null : moneda.value, motivo: motivo.value.trim() || null });
         btn.disabled = false;
-        if (error) return aviso('No se pudo enviar el pedido.', true);
-        aviso('Pedido enviado. Secretaría lo va a revisar.');
+        if (error) return aviso('No se pudo enviar la solicitud. Intente nuevamente.', true);
+        aviso('Solicitud enviada. Será evaluada por Secretaría.');
         await cargarSugerencias(); pintarSugerir(); armarTabs();
-      } }, 'Enviar pedido');
-      return el('div', { class: 'card' }, el('h3', { style: 'margin:0 0 .2rem' }, 'Nuevo pedido'),
-        el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Tipo'), tipo), el('div', {}, el('label', {}, 'Título o código'), titulo)),
-        el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Autor o editorial'), autor), el('div', {}, el('label', {}, 'ISBN, código o enlace'), ref)),
-        el('label', {}, '¿Para qué lo necesitan?'), motivo, el('div', { style: 'margin-top:.9rem' }, btn));
+      } }, 'Enviar solicitud');
+      return el('div', { class: 'card' }, el('h3', { style: 'margin:0 0 .2rem' }, 'Nueva solicitud'),
+        el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Tipo de material'), tipo), el('div', {}, el('label', {}, 'Título o código'), titulo)),
+        el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Autor, editorial o entidad emisora'), autor), el('div', {}, el('label', {}, 'Referencia'), ref)),
+        el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Precio estimado (opcional)'), precio), el('div', {}, el('label', {}, 'Moneda'), moneda)),
+        el('label', {}, 'Justificación'), motivo, el('div', { style: 'margin-top:.9rem' }, btn));
     }
     function pintarSugerir() {
       const c = vaciar($('vista-sugerir'));
       if (!esGestion()) {
-        c.append(el('h2', {}, 'Pedir material'),
-          el('p', { class: 'suave' }, 'Proponé libros, revistas o normas que el laboratorio debería incorporar. Secretaría los revisa y te responde acá.'),
-          formSugerencia(), el('h3', {}, 'Mis pedidos de material'));
-        if (!sugerencias.length) c.append(el('div', { class: 'card vacio' }, 'Todavía no pediste ningún material.'));
+        c.append(el('h2', {}, 'Solicitud de material'),
+          el('p', { class: 'suave' }, 'Mediante este formulario el equipo docente puede solicitar la incorporación de libros, revistas o normas al acervo del laboratorio. Cada solicitud es evaluada por Secretaría, que informará su resolución en esta misma sección.'),
+          formSugerencia(), el('h3', {}, 'Mis solicitudes'));
+        if (!sugerencias.length) c.append(el('div', { class: 'card vacio' }, 'Aún no se registraron solicitudes.'));
         for (const x of sugerencias) {
           c.append(el('div', { class: 'item' },
             el('div', { class: 'fila entre' }, el('h3', {}, x.titulo), el('span', { class: `estado ${CLASE_SUG[x.estado]}` }, ESTADOS_SUG[x.estado])),
-            el('div', { class: 'suave' }, `${TIPOS_SUG[x.tipo]} · Pedido el ${fechaCorta(x.created_at)}`), detalleSug(x),
+            el('div', { class: 'suave' }, `${TIPOS_SUG[x.tipo]} · Solicitado el ${fechaCorta(x.created_at)}`), detalleSug(x),
             x.comentario_gestion && el('div', { class: 'aviso', style: 'margin-top:.5rem' }, 'Secretaría: ' + x.comentario_gestion)));
         }
         return;
       }
       const opciones = [...Object.entries(ESTADOS_SUG), ['', 'Todos']];
-      c.append(el('div', { class: 'fila entre' }, el('h2', {}, 'Material pedido por el equipo docente'),
+      c.append(el('div', { class: 'fila entre' }, el('h2', {}, 'Solicitudes de material del equipo docente'),
         el('select', { style: 'max-width:200px', onchange: (e) => { filtroSug = e.target.value; pintarSugerir(); } }, opciones.map(([v, t]) => el('option', { value: v, selected: v === filtroSug }, t)))));
       const lista = sugerencias.filter((x) => !filtroSug || x.estado === filtroSug);
-      if (!lista.length) c.append(el('div', { class: 'card vacio', style: 'margin-top:1rem' }, 'No hay pedidos en esta categoría.'));
+      if (!lista.length) c.append(el('div', { class: 'card vacio', style: 'margin-top:1rem' }, 'No hay solicitudes en esta categoría.'));
       for (const x of lista) {
         const est = el('select', {}, Object.entries(ESTADOS_SUG).map(([v, t]) => el('option', { value: v, selected: v === x.estado }, t)));
-        const com = el('input', { type: 'text', maxlength: 1000, value: x.comentario_gestion || '', placeholder: 'Comentario para quien lo pidió (opcional)' });
+        const com = el('input', { type: 'text', maxlength: 1000, value: x.comentario_gestion || '', placeholder: 'Observaciones para el solicitante (opcional)' });
         const guardar = el('button', { onclick: async () => {
           guardar.disabled = true;
           const { error } = await db.from('sugerencias').update({ estado: est.value, comentario_gestion: com.value.trim() || null }).eq('id', x.id);
           guardar.disabled = false;
           if (error) return aviso('No se pudo guardar.', true);
-          aviso('Pedido actualizado.'); await cargarSugerencias(); pintarSugerir(); armarTabs();
+          aviso('Solicitud actualizada.'); await cargarSugerencias(); pintarSugerir(); armarTabs();
         } }, 'Guardar');
         const quien = x.solicitante ? `${x.solicitante.nombre || x.solicitante.email}` : '';
         c.append(el('div', { class: 'item' },
