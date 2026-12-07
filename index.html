@@ -25,7 +25,7 @@
       --marca: #00A9E0; --marca-h: #0092c2; --marca-texto: #006b92; --marca-cl: #def3fb; --sobre-marca: #000000;
       --header: #0b2a3a; --acento: #F6CA21; --campo: #ffffff; --sec: #e5eaef; --sec-h: #d6dde4;
       --verde: #2c7a0b; --verde-cl: #e6f2d8; --ambar: #96470a; --ambar-cl: #fbe8d3; --rojo: #b3191f; --rojo-cl: #fbe1e2;
-      --btn-verde: #2c7a0b; --btn-verde-t: #fff; --btn-rojo: #c4161c; --btn-rojo-t: #fff;
+      --btn-verde: #2c7a0b; --btn-verde-t: #fff; --btn-rojo: #c4161c; --btn-rojo-t: #fff; --btn-ambar: #b45309; --btn-ambar-t: #fff;
       --fila-par: #f2f6f8; --enc-tabla: #e3ebef; --sombra: none;
       --sombra-h: 4px 4px 0 var(--tinta); --radio: 6px; --serif: Literata, Georgia, serif; --etiqueta: "Barlow Condensed", "Arial Narrow", sans-serif; color-scheme: light;
     }
@@ -34,7 +34,7 @@
       --marca: #00A9E0; --marca-h: #29bdf0; --marca-texto: #4fc9f2; --marca-cl: #0d2a36; --sobre-marca: #000000;
       --header: #06151d; --tinta: #e7ecf0; --campo: #0e1317; --sec: #222c34; --sec-h: #2e3a44;
       --verde: #9ad36a; --verde-cl: #1b2a11; --ambar: #f2a75e; --ambar-cl: #33210e; --rojo: #ff8186; --rojo-cl: #3a1416;
-      --btn-verde: #86BB4C; --btn-verde-t: #000; --btn-rojo: #DF2B31; --btn-rojo-t: #fff;
+      --btn-verde: #86BB4C; --btn-verde-t: #000; --btn-rojo: #DF2B31; --btn-rojo-t: #fff; --btn-ambar: #f2a75e; --btn-ambar-t: #000;
       --fila-par: #10161a; --enc-tabla: #1a2229; --sombra: none; --sombra-h: 4px 4px 0 #000; color-scheme: dark;
     }
     * { box-sizing: border-box; }
@@ -43,8 +43,8 @@
     header.top { background: var(--header); color: #fff; padding: .7rem 1.25rem; padding-top: calc(.7rem + env(safe-area-inset-top)); border-bottom: 4px solid var(--marca); position: sticky; top: 0; z-index: 20; }
     .top-in { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
     .marca { display: flex; align-items: center; gap: .6rem; }
-    .logo { width: 34px; height: 42px; border-radius: 3px; background: var(--acento); color: #0b2a3a; border-top: 5px solid var(--marca); display: grid; place-items: center; flex-shrink: 0; }
-    .logo svg { width: 20px; height: 20px; }
+    .logo { width: 36px; height: 36px; border-radius: 8px; background: var(--card); color: #00A9E0; display: grid; place-items: center; flex-shrink: 0; }
+    .logo svg { width: 22px; height: 22px; }
     .marca h1 { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.15; letter-spacing: -.2px; }
     .marca small { color: rgba(255,255,255,.85); display: block; font-size: .72rem; font-weight: 400; }
     .usuario { display: flex; align-items: center; gap: .6rem; font-size: .85rem; flex-wrap: wrap; }
@@ -101,6 +101,11 @@
     .libro .autor { color: var(--suave); font-size: .84rem; }
     .libro .pie { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: auto; padding-top: .35rem; }
     .libro .copias { color: var(--suave); font-size: .78rem; }
+    .libro .estado { font-size: .88rem; padding: .28rem .75rem .28rem .6rem; border-radius: 4px; display: inline-flex; align-items: center; gap: .4rem; }
+    .libro .estado::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+    .libro .estado.disponible { background: var(--btn-verde); color: var(--btn-verde-t); }
+    .libro .estado.prestado, .libro .estado.solicitado, .libro .estado.entregado { background: var(--btn-ambar); color: var(--btn-ambar-t); }
+    .libro .estado.reparacion, .libro .estado.baja { background: var(--btn-rojo); color: var(--btn-rojo-t); }
     .cod { font-family: var(--etiqueta); font-size: .95rem; font-weight: 600; letter-spacing: .5px; color: var(--suave); }
     .chips { display: flex; gap: .35rem; flex-wrap: wrap; }
     .chip { font-size: .72rem; padding: .1rem .5rem; border-radius: 3px; background: var(--marca-cl); color: var(--marca-texto); font-weight: 600; }
