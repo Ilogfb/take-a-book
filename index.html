@@ -200,6 +200,10 @@
     :root { --acento: #d1232a; }
     .logo-carrera { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; }
     .logo { width: 40px; height: 40px; } .logo svg { width: 24px; height: 24px; }
+    /* Mismo color de estado en tarjetas y lista */
+    .estado.disponible, .estado.aprobado, .estado.devuelto { background: var(--btn-verde); color: var(--btn-verde-t); }
+    .estado.prestado, .estado.solicitado, .estado.entregado { background: var(--btn-ambar); color: var(--btn-ambar-t); }
+    .estado.reparacion, .estado.baja, .estado.rechazado { background: var(--btn-rojo); color: var(--btn-rojo-t); }
     .firma { text-align: center; color: var(--suave); font-size: .75rem; opacity: .75; padding: 0 1rem 2rem; }
     .usuario .rol, .tabs .cuenta { color: #fff; }
     .lomo { color: #fff; border-right-color: rgba(255,255,255,.3); }
