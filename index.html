@@ -207,7 +207,13 @@
     .firma { text-align: center; color: var(--suave); font-size: .75rem; opacity: .75; padding: 0 1rem 2rem; }
     .usuario .rol, .tabs .cuenta { color: #fff; }
     .lomo { color: #fff; border-right-color: rgba(255,255,255,.3); }
-  </style>
+  
+/* Marca de agua UNIT en la cuenta compartida */
+#vista-normas > div.card{position:relative;overflow:hidden}
+#vista-normas > div.card::before{content:"";position:absolute;right:-10px;bottom:-14px;width:230px;height:230px;background:url(icons/unit-marca.png) no-repeat center/contain;opacity:.10;pointer-events:none}
+#vista-normas > div.card > *{position:relative}
+:root[data-tema="oscuro"] #vista-normas > div.card::before{filter:brightness(0) invert(1);opacity:.07}
+</style>
 </head>
 <body>
   <header class="top">
