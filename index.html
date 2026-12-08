@@ -168,6 +168,10 @@
     .cred-valor { flex: 1; min-width: 160px; font-family: ui-monospace, Menlo, monospace; font-size: .95rem; word-break: break-all; }
     summary { cursor: pointer; font-weight: 600; }
     .item a { color: var(--marca-texto); }
+    .plazo { font-weight: 700; font-size: .88rem; padding: .22rem .65rem; border-radius: 4px; white-space: nowrap; }
+    .plazo.ok { background: var(--verde-cl); color: var(--verde); }
+    .plazo.pronto { background: var(--btn-ambar); color: var(--btn-ambar-t); }
+    .plazo.vencido { background: var(--btn-rojo); color: var(--btn-rojo-t); }
   </style>
 </head>
 <body>
@@ -465,7 +469,7 @@
       if (esGestion()) {
         const n = pedidos.filter((p) => p.estado === 'solicitado').length;
         defs.push(['pedidos', 'Pedidos', n]);
-      } else defs.push(['mis', 'Mis pedidos']);
+      } else defs.push(['mis', 'Mis pedidos', misPedidos.filter(urgente).length]);
       if (puedeVerAcceso()) {
         defs.push(['normas', 'Normas UNIT']);
         defs.push(['sugerir', esGestion() ? 'Material solicitado' : 'Solicitud de material', esGestion() ? sugerencias.filter((x) => x.estado === 'pendiente').length : 0]);
@@ -786,13 +790,33 @@
 
     // ---------- Mis pedidos ----------
     const tituloPedido = (p) => (p.ejemplares && p.ejemplares.obras ? p.ejemplares.obras.titulo : 'Libro');
+    const PLAZO_AVISO = 2; // días de anticipación para destacar la devolución
+    function plazoPedido(p) {
+      if (p.estado !== 'entregado' || !p.fecha_devolucion) return null;
+      const d = diasHasta(p.fecha_devolucion);
+      if (d < 0) return { d, clase: 'vencido', texto: `Vencido hace ${plural(-d, 'día', 'días')}` };
+      if (d === 0) return { d, clase: 'vencido', texto: 'Vence hoy' };
+      return { d, clase: d <= PLAZO_AVISO ? 'pronto' : 'ok', texto: `Quedan ${plural(d, 'día', 'días')}` };
+    }
+    const urgente = (p) => { const z = plazoPedido(p); return !!z && z.d <= PLAZO_AVISO; };
     function pintarMis() {
       const c = vaciar($('vista-mis'));
       c.append(el('h2', {}, 'Mis pedidos'), el('p', { class: 'suave' }, 'Para pedir un libro o revista, buscalo en el catálogo y tocá «Solicitar préstamo».'));
       if (!misPedidos.length) { c.append(el('div', { class: 'card vacio' }, 'Todavía no hiciste ningún pedido.')); return; }
-      for (const p of misPedidos) {
+      const urg = misPedidos.filter(urgente);
+      if (urg.length) {
+        c.append(el('div', { class: 'aviso', style: 'margin-bottom:.8rem' }, urg.map((p) => { const z = plazoPedido(p); return el('div', {}, `${tituloPedido(p)}: ${z.texto.toLowerCase()} (devolución el ${fechaCorta(p.fecha_devolucion)}).`); })));
+      }
+      // Primero lo que hay que devolver (el que vence antes, arriba); después el resto
+      const ordenados = [...misPedidos].sort((a, b) => {
+        const za = plazoPedido(a), zb = plazoPedido(b);
+        if (za && zb) return za.d - zb.d;
+        return za ? -1 : zb ? 1 : 0;
+      });
+      for (const p of ordenados) {
+        const z = plazoPedido(p);
         c.append(el('div', { class: 'item' },
-          el('div', { class: 'fila entre' }, el('h3', {}, tituloPedido(p)), el('span', { class: `estado ${p.estado}` }, capital(p.estado))),
+          el('div', { class: 'fila entre' }, el('h3', {}, tituloPedido(p)), el('div', { class: 'fila' }, z && el('span', { class: `plazo ${z.clase}` }, z.texto), el('span', { class: `estado ${p.estado}` }, capital(p.estado)))),
           el('div', { class: 'suave' }, `${p.ejemplares ? p.ejemplares.codigo : ''} · Retiro ${fechaCorta(p.fecha_retiro)} · Devolución ${fechaCorta(p.fecha_devolucion)}`),
           p.motivo && el('div', {}, 'Motivo: ' + p.motivo),
           p.comentario_gestion && el('div', { class: 'aviso', style: 'margin-top:.5rem' }, 'Secretaría: ' + p.comentario_gestion)));
@@ -807,7 +831,12 @@
       const { data } = await db.from('accesos_externos').select('*').eq('id', 'unit').maybeSingle();
       acceso = data || null;
     }
-    const diasHasta = (iso) => Math.ceil((new Date(String(iso).slice(0, 10) + 'T23:59:59') - new Date()) / 86400000);
+    // Días de calendario que faltan hasta una fecha (0 = hoy, negativo = ya pasó)
+    const diasHasta = (iso) => {
+      const [a, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+      const h = new Date();
+      return Math.round((Date.UTC(a, m - 1, d) - Date.UTC(h.getFullYear(), h.getMonth(), h.getDate())) / 86400000);
+    };
     const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
     async function copiar(texto, que) {
       try { await navigator.clipboard.writeText(texto); aviso(`${que} copiado.`); }
@@ -956,13 +985,22 @@
     let filtroPedidos = 'solicitado';
     function pintarPedidos() {
       const c = vaciar($('vista-pedidos'));
-      const opciones = [['solicitado', 'Por revisar'], ['aprobado', 'Aprobados'], ['entregado', 'En préstamo'], ['devuelto', 'Devueltos'], ['rechazado', 'Rechazados'], ['', 'Todos']];
+      const opciones = [['solicitado', 'Por revisar'], ['aprobado', 'Aprobados'], ['entregado', 'En préstamo'], ['por_vencer', `Vencen en ${PLAZO_AVISO} días o menos`], ['vencidos', 'Vencidos'], ['devuelto', 'Devueltos'], ['rechazado', 'Rechazados'], ['', 'Todos']];
+      const venc = (p) => { const z = plazoPedido(p); return z && z.d < 0; };
+      const porVencer = (p) => { const z = plazoPedido(p); return z && z.d >= 0 && z.d <= PLAZO_AVISO; };
+      const coincide = (p) => !filtroPedidos || (filtroPedidos === 'por_vencer' ? porVencer(p) : filtroPedidos === 'vencidos' ? venc(p) : p.estado === filtroPedidos);
+      const cuentaP = (f) => pedidos.filter((p) => (f === 'por_vencer' ? porVencer(p) : f === 'vencidos' ? venc(p) : p.estado === f)).length;
+      const resumen = el('div', { class: 'stats' });
+      for (const [f, t, cl] of [['solicitado', 'Por revisar', 'a'], ['aprobado', 'Para entregar', ''], ['entregado', 'En préstamo', ''], ['por_vencer', `Vencen en ${PLAZO_AVISO} días o menos`, 'a'], ['vencidos', 'Vencidos', 'r']]) {
+        resumen.append(el('button', { class: `stat ${cl} ${filtroPedidos === f ? 'sel' : ''}`, onclick: () => { filtroPedidos = f; pintarPedidos(); } }, el('b', {}, cuentaP(f)), el('span', {}, t)));
+      }
       c.append(el('div', { class: 'fila entre' }, el('h2', {}, 'Pedidos de préstamo'),
         el('select', { style: 'max-width:200px', onchange: (e) => { filtroPedidos = e.target.value; pintarPedidos(); } },
           opciones.map(([v, t]) => el('option', { value: v, selected: v === filtroPedidos }, t)))));
-      const lista = pedidos.filter((p) => !filtroPedidos || p.estado === filtroPedidos);
-      if (!lista.length) { c.append(el('div', { class: 'card vacio', style: 'margin-top:1rem' }, 'No hay pedidos en esta categoría.')); return; }
-      c.append(el('div', { style: 'margin-top:1rem' }));
+      const lista = pedidos.filter(coincide);
+      if (['entregado', 'por_vencer', 'vencidos'].includes(filtroPedidos)) lista.sort((a, b) => String(a.fecha_devolucion).localeCompare(String(b.fecha_devolucion)));
+      c.append(el('div', { style: 'margin-top:1rem' }), resumen);
+      if (!lista.length) { c.append(el('div', { class: 'card vacio' }, 'No hay pedidos en esta categoría.')); return; }
       for (const p of lista) {
         const acc = el('div', { class: 'acciones' });
         if (p.estado === 'solicitado') {
@@ -983,8 +1021,9 @@
             } }, opciones.map((e) => el('option', { value: e.id, selected: e.id === p.ejemplar_id }, `Copia ${e.codigo}`))));
           }
         }
+        const z = plazoPedido(p);
         c.append(el('div', { class: 'item' },
-          el('div', { class: 'fila entre' }, el('h3', {}, tituloPedido(p)), el('span', { class: `estado ${p.estado}` }, capital(p.estado))),
+          el('div', { class: 'fila entre' }, el('h3', {}, tituloPedido(p)), el('div', { class: 'fila' }, z && el('span', { class: `plazo ${z.clase}` }, z.texto), el('span', { class: `estado ${p.estado}` }, capital(p.estado)))),
           el('div', {}, `${nombreMostrar(s)} · ${s ? s.email : ''} · ${s ? ROLES[s.rol] || s.rol : ''}`),
           el('div', { class: 'suave' }, `${p.ejemplares ? p.ejemplares.codigo : ''} · Pedido ${fechaCorta(p.created_at)} · Retiro ${fechaCorta(p.fecha_retiro)} · Devolución ${fechaCorta(p.fecha_devolucion)}`),
           p.motivo && el('div', {}, 'Motivo: ' + p.motivo),
