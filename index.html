@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://toduzrdkqfnmwrxwccqf.supabase.co wss://toduzrdkqfnmwrxwccqf.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Take a Book (TAB)</title>
   <link rel="manifest" href="manifest.webmanifest" />
@@ -311,13 +312,13 @@
   <div id="modal" class="oculto"></div>
   <div id="aviso-flotante" class="oculto"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
   <script>
     // La clave publicable es segura en el navegador: la seguridad la dan las políticas RLS.
     const SUPABASE_URL = 'https://toduzrdkqfnmwrxwccqf.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_ZpRdSs3IM5EfItZNj8cDIQ_QTmlLFm6';
     const DOMINIOS = ['@utec.edu.uy', '@estudiantes.utec.edu.uy'];
-    const ROLES = { admin: 'Administrador', gestion: 'Secretaría', docente: 'Docente', estudiante: 'Estudiante' };
+    const ROLES = { admin: 'Administrador', gestion: 'Secretaría', docente: 'Docente', estudiante: 'Estudiante', pendiente: 'Pendiente de aprobación' };
     const ESTADOS_LIBRO = ['disponible', 'prestado', 'reparacion', 'baja'];
     const PALETA = ['#00A9E0', '#184897', '#86BB4C', '#F6CA21', '#DF2B31', '#DE7A27', '#6b7a86']; // colores institucionales UTEC
 
@@ -426,6 +427,7 @@
         mostrarError('No se pudo cargar tu perfil. Contactá a la secretaría de carrera.');
         await db.auth.signOut(); return;
       }
+      if (perfil.rol === 'pendiente') { mostrarError('Tu cuenta espera la aprobación de la secretaría de carrera.'); await db.auth.signOut(); return; }
       yo = perfil;
       $('nombre').textContent = nombreMostrar(perfil);
       $('rol').textContent = ROLES[perfil.rol] || perfil.rol;
