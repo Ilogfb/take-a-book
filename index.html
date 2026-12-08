@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#00a9e0" />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Literata:opsz,wght@7..72,500..700&family=Barlow+Condensed:wght@600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" />
   <script>
     // Aplica el tema guardado (o el del sistema) antes de pintar, para evitar el parpadeo
     (function () { var t = null; try { t = localStorage.getItem('tab-tema'); } catch (e) {}
@@ -173,6 +173,29 @@
     .plazo.ok { background: var(--verde-cl); color: var(--verde); }
     .plazo.pronto { background: var(--btn-ambar); color: var(--btn-ambar-t); }
     .plazo.vencido { background: var(--btn-rojo); color: var(--btn-rojo-t); }
+    /* Estética UTEC (utec.edu.uy): Poppins, botones en píldora, cian #00A9E0 sobre fondo celeste claro */
+    :root { --fondo: #e5f6fd; --card: #ffffff; --texto: #212529; --suave: #565656; --linea: #cfe3ec; --header: #ffffff; --radio: 14px; --serif: Poppins, system-ui, sans-serif; --etiqueta: Poppins, system-ui, sans-serif; --sombra-h: 0 8px 22px rgba(0,120,170,.22); --fila-par: #f3fafe; --enc-tabla: #d6eef9; }
+    :root[data-tema="oscuro"] { --sombra-h: 0 8px 22px rgba(0,0,0,.5); }
+    body { font-family: Poppins, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px; }
+    header.top { color: var(--texto); border-bottom: 3px solid var(--marca); box-shadow: 0 2px 10px rgba(0,60,90,.08); }
+    .marca small { color: var(--suave); }
+    .marca h1 { font-weight: 600; letter-spacing: 0; }
+    .logo { background: var(--marca-cl); }
+    header.top button { background: var(--sec); color: var(--texto); } header.top button:hover { background: var(--sec-h); }
+    h2 { font-weight: 600; letter-spacing: 0; }
+    button { border-radius: 25px; font-weight: 500; padding: .55rem 1.3rem; }
+    .acciones button, a.boton, #btn-nuevo { text-transform: uppercase; letter-spacing: .03em; font-size: .8rem; }
+    a.boton { border-radius: 25px; font-weight: 500; }
+    input, select { border-radius: 22px; padding: .6rem 1rem; }
+    textarea { border-radius: 14px; }
+    .tabs { border-bottom: 0; gap: .4rem; }
+    .tabs button { border-radius: 25px; margin-bottom: 0; border-bottom: 0; padding: .5rem 1.1rem; }
+    .tabs button.activa { background: var(--marca); color: #000; }
+    .tabs .cuenta, .chip, .estado, .libro .estado, .plazo, .usuario .rol { border-radius: 999px; }
+    .alterna { border-radius: 25px; } .alterna button { border-radius: 22px; }
+    .stat b { font-weight: 600; }
+    .libro:hover { border-color: var(--marca); }
+    .ventana { border-radius: 16px; }
   </style>
 </head>
 <body>
