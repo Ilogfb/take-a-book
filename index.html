@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://toduzrdkqfnmwrxwccqf.supabase.co wss://toduzrdkqfnmwrxwccqf.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://toduzrdkqfnmwrxwccqf.supabase.co wss://toduzrdkqfnmwrxwccqf.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Take a Book (TAB)</title>
   <link rel="manifest" href="manifest.webmanifest" />
@@ -265,6 +265,7 @@
         <button type="submit" style="margin-top:.9rem">Ingresar</button>
       </form>
 
+      <div id="captcha" style="margin-top:.9rem"></div>
       <p><button type="button" id="btn-modo" class="link">Ingresar con contraseña</button></p>
       <p id="error" class="msg"></p>
       <p id="info" class="ok"></p>
@@ -313,6 +314,7 @@
   <div id="aviso-flotante" class="oculto"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script>
     // La clave publicable es segura en el navegador: la seguridad la dan las políticas RLS.
     const SUPABASE_URL = 'https://toduzrdkqfnmwrxwccqf.supabase.co';
@@ -380,15 +382,31 @@
     function mostrarError(t) { $('error').textContent = t || ''; }
     function mostrarInfo(t) { $('info').textContent = t || ''; }
 
+    // ---------- Verificación anti-bots (Cloudflare Turnstile) ----------
+    const TURNSTILE_SITEKEY = '0x4AAAAAAGlzHsN7hxbZ5Skx';
+    let captchaToken = null, captchaId = null;
+    function iniciarCaptcha() {
+      captchaId = window.turnstile.render('#captcha', {
+        sitekey: TURNSTILE_SITEKEY, language: 'es',
+        callback: (tk) => { captchaToken = tk; },
+        'expired-callback': () => { captchaToken = null; },
+        'error-callback': () => { captchaToken = null; }
+      });
+    }
+    const esperaCaptcha = setInterval(() => { if (window.turnstile) { clearInterval(esperaCaptcha); iniciarCaptcha(); } }, 200);
+    function renovarCaptcha() { captchaToken = null; if (captchaId !== null && window.turnstile) window.turnstile.reset(captchaId); }
+
     // ---------- Login ----------
     $('form-correo').addEventListener('submit', async (e) => {
       e.preventDefault(); mostrarError(''); mostrarInfo('');
       const correo = $('correo').value.trim().toLowerCase();
       if (!DOMINIOS.some((d) => correo.endsWith(d))) return mostrarError('Usá tu correo institucional de UTEC.');
-      const { error } = await db.auth.signInWithOtp({ email: correo, options: { shouldCreateUser: true } });
+      if (!captchaToken) return mostrarError('Esperá un instante a que termine la verificación de seguridad y probá de nuevo.');
+      const { error } = await db.auth.signInWithOtp({ email: correo, options: { shouldCreateUser: true, captchaToken } });
+      renovarCaptcha();
       if (error) return mostrarError('No se pudo enviar el código: ' + error.message);
       correoActual = correo;
-      $('form-correo').classList.add('oculto'); $('form-codigo').classList.remove('oculto');
+      $('form-correo').classList.add('oculto'); $('form-codigo').classList.remove('oculto'); $('captcha').classList.add('oculto');
       mostrarInfo('Te enviamos un código a ' + correo + '. Revisá también spam.');
     });
     $('form-codigo').addEventListener('submit', async (e) => {
@@ -397,7 +415,7 @@
       if (error) mostrarError('Código incorrecto o vencido.');
     });
     $('btn-otro').addEventListener('click', () => {
-      $('form-codigo').classList.add('oculto'); $('form-correo').classList.remove('oculto'); mostrarError(''); mostrarInfo('');
+      $('form-codigo').classList.add('oculto'); $('form-correo').classList.remove('oculto'); $('captcha').classList.remove('oculto'); mostrarError(''); mostrarInfo('');
     });
     let modoClave = false;
     $('btn-modo').addEventListener('click', () => {
@@ -409,7 +427,9 @@
     });
     $('form-clave').addEventListener('submit', async (e) => {
       e.preventDefault(); mostrarError('');
-      const { error } = await db.auth.signInWithPassword({ email: $('correo-clave').value.trim().toLowerCase(), password: $('clave').value });
+      if (!captchaToken) return mostrarError('Esperá un instante a que termine la verificación de seguridad y probá de nuevo.');
+      const { error } = await db.auth.signInWithPassword({ email: $('correo-clave').value.trim().toLowerCase(), password: $('clave').value, options: { captchaToken } });
+      renovarCaptcha();
       if (error) mostrarError('Correo o contraseña incorrectos.');
     });
     $('btn-salir').addEventListener('click', () => db.auth.signOut());
