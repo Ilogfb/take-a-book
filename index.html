@@ -1051,6 +1051,38 @@
     }
 
     // ---------- Usuarios (admin) ----------
+    const MSG_ELIM = {
+      clave: 'La contraseña maestra no es correcta.',
+      bloqueado: 'Demasiados intentos fallidos. Probá de nuevo en 15 minutos.',
+      propio: 'No podés eliminar tu propia cuenta.',
+      admin: 'Los administradores solo los puede eliminar otro administrador.',
+      activos: 'Tiene préstamos aprobados o entregados sin devolver. Registrá la devolución antes de eliminarlo.',
+      movimientos: 'Este usuario registró movimientos de inventario. Cambiale el rol en lugar de eliminarlo.',
+      permiso: 'No tenés permiso para eliminar usuarios.',
+      noexiste: 'El usuario ya no existe.',
+    };
+    function dialogoEliminar(u) {
+      const clave = el('input', { type: 'password', placeholder: 'Contraseña maestra', autocomplete: 'off', style: 'width:100%' });
+      const msg = el('div', { style: 'min-height:1.3em;margin:.5rem 0;color:var(--btn-rojo);font-weight:600' });
+      const cerrar = () => fondo.remove();
+      const ok = el('button', { class: 'rojo', onclick: async () => {
+        if (!clave.value) { msg.textContent = 'Ingresá la contraseña maestra.'; return; }
+        ok.disabled = true;
+        const { data, error } = await db.rpc('eliminar_usuario', { p_id: u.id, p_clave: clave.value });
+        ok.disabled = false;
+        if (error || data !== 'ok') { msg.textContent = (error ? '' : MSG_ELIM[data]) || 'No se pudo eliminar.'; clave.value = ''; clave.focus(); return; }
+        cerrar(); aviso('Usuario eliminado.');
+        await cargarUsuarios(); pintarUsuarios();
+      } }, 'Eliminar definitivamente');
+      clave.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok.click(); if (e.key === 'Escape') cerrar(); });
+      const fondo = el('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:1rem', onclick: (e) => { if (e.target === fondo) cerrar(); } },
+        el('div', { class: 'card', style: 'max-width:420px;width:100%' },
+          el('h3', {}, 'Eliminar usuario'),
+          el('p', {}, `Vas a eliminar a ${u.email}. Se borran su cuenta y su historial de pedidos. No se puede deshacer.`),
+          clave, msg,
+          el('div', { class: 'fila', style: 'justify-content:flex-end;gap:.5rem' }, el('button', { class: 'sec', onclick: cerrar }, 'Cancelar'), ok)));
+      document.body.append(fondo); clave.focus();
+    }
     function pintarUsuarios() {
       const c = vaciar($('vista-usuarios'));
       // Secretaría gestiona usuarios pero no puede crear ni modificar administradores
@@ -1085,7 +1117,8 @@
           aviso(error ? 'No se pudo guardar.' : 'Usuario actualizado.', !!error);
           if (!error) await cargarUsuarios();
         }, disabled: u.rol === 'admin' && !esAdmin() }, 'Guardar');
-        return el('tr', {}, el('td', {}, u.email), el('td', {}, nombre), el('td', {}, rol), el('td', {}, guardar));
+        const eliminar = el('button', { class: 'rojo', disabled: bloqueado, onclick: () => dialogoEliminar(u) }, 'Eliminar');
+        return el('tr', {}, el('td', {}, u.email), el('td', {}, nombre), el('td', {}, rol), el('td', {}, el('div', { class: 'fila', style: 'gap:.4rem' }, guardar, eliminar)));
       });
       const filasPrev = previstos.map((u) => el('tr', {}, el('td', {}, u.email), el('td', {}, u.nombre || '—'),
         el('td', {}, ROLES[u.rol] + ' · pendiente de primer ingreso'),
