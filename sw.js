@@ -1,6 +1,6 @@
-// Service worker de TAB: cachea la interfaz para que abra rápido y sea instalable.
+// Service worker de Toma un Libro: cachea la interfaz para que abra rápido y sea instalable.
 // Los datos (Supabase) siempre van a la red; nunca se cachean.
-const CACHE = 'tab-v15';
+const CACHE = 'tab-v16';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
