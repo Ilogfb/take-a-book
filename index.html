@@ -474,7 +474,7 @@
         defs.push(['normas', 'Normas UNIT']);
         defs.push(['sugerir', esGestion() ? 'Material solicitado' : 'Solicitud de material', esGestion() ? sugerencias.filter((x) => x.estado === 'pendiente').length : 0]);
       }
-      if (esAdmin()) defs.push(['usuarios', 'Usuarios']);
+      if (esGestion()) defs.push(['usuarios', 'Usuarios']);
       for (const [id, texto, n] of defs) {
         tabs.append(el('button', { class: id === vistaActual ? 'activa' : '', 'data-v': id, onclick: () => irA(id) }, texto, n ? el('span', { class: 'cuenta' }, n) : null));
       }
@@ -1053,17 +1053,20 @@
     // ---------- Usuarios (admin) ----------
     function pintarUsuarios() {
       const c = vaciar($('vista-usuarios'));
+      // Secretaría gestiona usuarios pero no puede crear ni modificar administradores
+      const rolesAsignables = Object.entries(ROLES).filter(([v]) => esAdmin() || v !== 'admin');
       c.append(el('h2', {}, 'Usuarios y roles'),
-        el('p', { class: 'suave' }, 'Quien ingresa por primera vez queda como docente (@utec.edu.uy) o estudiante (@estudiantes.utec.edu.uy). Acá asignás a la secretaría (rol «Secretaría») y a otros administradores, o agregás a alguien antes de que ingrese.'));
+        el('p', { class: 'suave' }, 'Quien ingresa por primera vez queda como docente (@utec.edu.uy) o estudiante (@estudiantes.utec.edu.uy). Acá cambiás roles y nombres, o agregás a alguien antes de que ingrese.' + (esAdmin() ? '' : ' Los administradores solo los gestiona otro administrador.')));
       // Alta manual
       const fCorreo = el('input', { type: 'email', placeholder: 'correo@utec.edu.uy', style: 'min-width:220px' });
       const fNombre = el('input', { placeholder: 'Nombre (opcional)', style: 'min-width:160px' });
-      const fRol = el('select', {}, Object.entries(ROLES).map(([v, t]) => el('option', { value: v, selected: v === 'gestion' }, t)));
+      const fRol = el('select', {}, rolesAsignables.map(([v, t]) => el('option', { value: v, selected: v === 'gestion' }, t)));
       const fAgregar = el('button', { onclick: async () => {
         const correo = fCorreo.value.trim().toLowerCase();
         if (!/^[^@\s]+@(estudiantes\.)?utec\.edu\.uy$/.test(correo)) return aviso('Usá un correo @utec.edu.uy o @estudiantes.utec.edu.uy.', true);
         const nombre = fNombre.value.trim() || null;
         const existente = usuarios.find((u) => u.email.toLowerCase() === correo);
+        if (existente && existente.rol === 'admin' && !esAdmin()) return aviso('Ese usuario es administrador: solo otro administrador puede modificarlo.', true);
         let error;
         if (existente) ({ error } = await db.from('perfiles').update({ rol: fRol.value, nombre: nombre || existente.nombre }).eq('id', existente.id));
         else ({ error } = await db.from('usuarios_previstos').upsert({ email: correo, nombre, rol: fRol.value }));
@@ -1074,18 +1077,19 @@
       c.append(el('div', { class: 'card' }, el('h3', {}, 'Agregar usuario manualmente'),
         el('div', { style: 'display:flex;gap:.5rem;flex-wrap:wrap;align-items:center' }, fCorreo, fNombre, fRol, fAgregar)));
       const filas = usuarios.map((u) => {
-        const rol = el('select', { disabled: u.id === yo.id }, Object.entries(ROLES).map(([v, t]) => el('option', { value: v, selected: v === u.rol }, t)));
-        const nombre = el('input', { value: u.nombre || '', placeholder: 'Nombre', style: 'min-width:140px' });
+        const bloqueado = u.id === yo.id || (u.rol === 'admin' && !esAdmin());
+        const rol = el('select', { disabled: bloqueado }, Object.entries(ROLES).filter(([v]) => esAdmin() || v !== 'admin' || u.rol === 'admin').map(([v, t]) => el('option', { value: v, selected: v === u.rol }, t)));
+        const nombre = el('input', { value: u.nombre || '', placeholder: 'Nombre', style: 'min-width:140px', disabled: u.rol === 'admin' && !esAdmin() });
         const guardar = el('button', { class: 'sec', onclick: async () => {
           const { error } = await db.from('perfiles').update({ rol: rol.value, nombre: nombre.value.trim() || null }).eq('id', u.id);
           aviso(error ? 'No se pudo guardar.' : 'Usuario actualizado.', !!error);
           if (!error) await cargarUsuarios();
-        } }, 'Guardar');
+        }, disabled: u.rol === 'admin' && !esAdmin() }, 'Guardar');
         return el('tr', {}, el('td', {}, u.email), el('td', {}, nombre), el('td', {}, rol), el('td', {}, guardar));
       });
       const filasPrev = previstos.map((u) => el('tr', {}, el('td', {}, u.email), el('td', {}, u.nombre || '—'),
         el('td', {}, ROLES[u.rol] + ' · pendiente de primer ingreso'),
-        el('td', {}, el('button', { class: 'sec', onclick: async () => {
+        el('td', {}, el('button', { class: 'sec', disabled: u.rol === 'admin' && !esAdmin(), onclick: async () => {
           const { error } = await db.from('usuarios_previstos').delete().eq('email', u.email);
           if (error) return aviso('No se pudo quitar.', true);
           await cargarUsuarios(); pintarUsuarios();
