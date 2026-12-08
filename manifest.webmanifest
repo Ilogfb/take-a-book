@@ -1,6 +1,6 @@
 {
-  "name": "Toma un Libro",
-  "short_name": "Toma libro",
+  "name": "Take a Book",
+  "short_name": "TAB",
   "description": "Préstamo de libros de la carrera - Biblioteca ILOG UTEC",
   "start_url": "./",
   "scope": "./",
