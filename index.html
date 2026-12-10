@@ -292,13 +292,23 @@
     #usuario .rol { font-size: .7rem; padding: .15rem .55rem; white-space: nowrap; }
     #usuario .rol[data-corto="Admin"] { font-size: 0; }
     #usuario .rol[data-corto="Admin"]::after { content: attr(data-corto); font-size: .7rem; }
-    #usuario select#ver-como { flex: 0 0 auto; width: 7.5rem; min-width: 0; max-width: 7.5rem; padding: .25rem .4rem; font-size: .82rem; }
+    #usuario #ver-como { flex: 0 0 auto; padding: .3rem .7rem; font-size: .82rem; white-space: nowrap; }
     #usuario #btn-salir, #usuario #btn-instalar { padding: .3rem .7rem; font-size: .82rem; }
     #usuario #btn-salir { margin-left: auto; }
     #banner-vista { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; padding: .4rem .6rem; font-size: .78rem; line-height: 1.3; margin-bottom: .6rem; }
     #banner-vista.oculto { display: none; } #banner-vista span { flex: 1 1 auto; min-width: 0; }
     #banner-vista button { flex: none; padding: .3rem .6rem; font-size: .78rem; white-space: nowrap; }
   }
+  /* Menú "Ver como" */
+  header.top #ver-como.activo { background: var(--ambar-cl); color: var(--ambar); font-weight: 700; }
+  .menu-vista { position: fixed; z-index: 60; min-width: 230px; background: var(--card); color: var(--texto); border: 1px solid var(--linea); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: .35rem; }
+  .menu-vista .t { font-size: .72rem; color: var(--suave); padding: .4rem .7rem .25rem; }
+  .menu-vista button { display: flex; align-items: center; gap: .7rem; width: 100%; text-align: left; background: none; color: var(--texto); padding: .6rem .7rem; border-radius: 10px; font-size: .92rem; }
+  .menu-vista button:hover { background: var(--sec); }
+  .menu-vista button span:last-child { display: flex; flex-direction: column; line-height: 1.2; }
+  .menu-vista small { color: var(--suave); font-size: .74rem; }
+  .menu-vista .dot { flex: none; width: 18px; height: 18px; border: 2px solid var(--linea); border-radius: 50%; }
+  .menu-vista .on .dot { border-color: var(--marca); background: radial-gradient(var(--marca) 42%, transparent 48%); }
 </style>
 </head>
 <body>
@@ -313,7 +323,7 @@
       <div id="usuario" class="usuario oculto">
         <span>Hola, <b id="nombre"></b></span>
         <span class="rol" id="rol"></span>
-        <select id="ver-como" class="oculto" title="Ver la app como otro rol (solo cambia la pantalla, no tus permisos)" aria-label="Ver como"></select>
+        <button id="ver-como" type="button" class="sec oculto" aria-haspopup="true" aria-expanded="false" title="Ver la app como otro rol (solo cambia la pantalla, no tus permisos)"></button>
         <button id="btn-instalar" class="sec oculto">Instalar app</button>
         <button id="btn-salir" class="sec">Salir</button>
       </div>
@@ -551,15 +561,35 @@
     }
 
     // ---------- Ver como (solo administrador) ----------
-    function armarVerComo() {
-      const sel = $('ver-como'); vaciar(sel);
-      if (!yo || yo.rol !== 'admin') { sel.classList.add('oculto'); rolVista = null; return; }
-      sel.append(el('option', { value: '' }, 'Ver como…'));
-      for (const [v, t] of Object.entries(ROLES)) if (v !== 'admin') sel.append(el('option', { value: v, selected: v === rolVista }, t));
-      sel.value = rolVista || '';
-      sel.classList.remove('oculto');
-      sel.onchange = () => cambiarVista(sel.value || null);
+    function cerrarMenuVista() {
+      const m = $('menu-vista'); if (m) m.remove();
+      $('ver-como').setAttribute('aria-expanded', 'false');
     }
+    function armarVerComo() {
+      const btn = $('ver-como'); cerrarMenuVista();
+      if (!yo || yo.rol !== 'admin') { btn.classList.add('oculto'); rolVista = null; return; }
+      const activa = rolVista && ROLES[rolVista];
+      btn.textContent = activa ? '👁 ' + ROLES[rolVista] : '👁 Ver como';
+      btn.classList.toggle('activo', !!activa);
+      btn.classList.remove('oculto');
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        if ($('menu-vista')) return cerrarMenuVista();
+        const opciones = [['', 'Administrador', 'Mi vista real']].concat(Object.entries(ROLES).filter(([v]) => v !== 'admin' && v !== 'pendiente').map(([v, t]) => [v, t, 'Ver como ' + t.toLowerCase()]));
+        const menu = el('div', { id: 'menu-vista', class: 'menu-vista', role: 'menu' }, [
+          el('div', { class: 't' }, 'Ver la app como…'),
+          ...opciones.map(([v, t, d]) => el('button', { type: 'button', role: 'menuitemradio', class: (rolVista || '') === v ? 'on' : '', 'aria-checked': String((rolVista || '') === v), onclick: () => { cerrarMenuVista(); if ((rolVista || '') !== v) cambiarVista(v || null); } },
+            [el('span', { class: 'dot' }), el('span', {}, [el('b', {}, t), el('small', {}, d)])]))
+        ]);
+        document.body.append(menu);
+        const r = btn.getBoundingClientRect();
+        menu.style.top = (r.bottom + 6) + 'px';
+        menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+        btn.setAttribute('aria-expanded', 'true');
+      };
+    }
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu-vista')) cerrarMenuVista(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenuVista(); });
     function pintarBannerVista() {
       const b = $('banner-vista'); vaciar(b);
       const activo = yo && yo.rol === 'admin' && rolVista && ROLES[rolVista];
@@ -571,7 +601,7 @@
     async function cambiarVista(nuevo) {
       rolVista = nuevo;
       try { nuevo ? sessionStorage.setItem('tab-ver-como', nuevo) : sessionStorage.removeItem('tab-ver-como'); } catch (e) { /* sin almacenamiento */ }
-      $('ver-como').value = nuevo || '';
+      armarVerComo();
       $('btn-nuevo').classList.toggle('oculto', !esGestion());
       pintarBannerVista();
       await cargarPedidos();
