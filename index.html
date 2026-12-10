@@ -309,6 +309,14 @@
   .menu-vista small { color: var(--suave); font-size: .74rem; }
   .menu-vista .dot { flex: none; width: 18px; height: 18px; border: 2px solid var(--linea); border-radius: 50%; }
   .menu-vista .on .dot { border-color: var(--marca); background: radial-gradient(var(--marca) 42%, transparent 48%); }
+  /* Colores de disponibilidad: paleta institucional UTEC */
+  :root { --e-verde: #86BB4C; --e-verde-t: #000; --e-amar: #F6CA21; --e-amar-t: #000; --e-nar: #DE7A27; --e-nar-t: #000; --e-rojo: #DF2B31; --e-rojo-t: #fff; --e-azul: #184897; --e-azul-t: #fff; }
+  :root[data-tema="oscuro"] { --e-azul: #3f70d8; }
+  .estado.disponible, .estado.devuelto, .libro .estado.disponible { background: var(--e-verde); color: var(--e-verde-t); }
+  .estado.parcial, .libro .estado.parcial { background: var(--e-amar); color: var(--e-amar-t); }
+  .estado.prestado, .estado.entregado, .libro .estado.prestado, .libro .estado.entregado { background: var(--e-nar); color: var(--e-nar-t); }
+  .estado.solicitado, .estado.aprobado, .libro .estado.solicitado, .libro .estado.aprobado { background: var(--e-azul); color: var(--e-azul-t); }
+  .estado.rechazado, .estado.reparacion, .estado.baja, .libro .estado.rechazado, .libro .estado.reparacion, .libro .estado.baja { background: var(--e-rojo); color: var(--e-rojo-t); }
 </style>
 </head>
 <body>
@@ -722,7 +730,7 @@
       if (o.total === 1) { const e = o.ejemplares[0].estado; return [e, etiquetaEstado(e)]; }
       if (o.disp === o.total) return ['disponible', `${o.total} de ${o.total} disponibles`];
       if (o.disp === 0) return ['rechazado', `0 de ${o.total} disponibles`];
-      return ['prestado', `${o.disp} de ${o.total} disponibles`];
+      return ['parcial', `${o.disp} de ${o.total} disponibles`];
     }
     const esMovil = window.matchMedia('(max-width: 700px)');
     esMovil.addEventListener('change', () => { if (yo) pintarCatalogo(); });
