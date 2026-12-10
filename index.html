@@ -535,6 +535,9 @@
     const rolEfectivo = () => (yo && yo.rol === 'admin' && rolVista && ROLES[rolVista]) ? rolVista : (yo && yo.rol);
     const esGestion = () => ['admin', 'gestion'].includes(rolEfectivo());
     const esAdmin = () => rolEfectivo() === 'admin';
+    // Quién puede pedir libros: docentes y estudiantes, y el administrador (con su propia cuenta, no en vista de prueba)
+    const puedePedir = () => !esGestion() || (!!yo && yo.rol === 'admin' && !rolVista);
+    const pedidosPropios = () => (esGestion() ? pedidos.filter((p) => p.solicitante_id === yo.id) : misPedidos);
 
     function aviso(texto, error = false) {
       const a = $('aviso-flotante');
@@ -931,9 +934,9 @@
         dato('Disponibilidad', el('span', { class: `estado ${clase}` }, texto)),
         dato('Código', o.codigo), dato('Autor', o.autor), dato('Área', o.area), dato('Tipo', MATERIAL[o.material])));
 
-      // Solicitud (docentes y estudiantes)
-      if (!esGestion()) {
-        const pend = pedidoActivo(misPedidos, o);
+      // Solicitud (docentes, estudiantes y administrador)
+      if (puedePedir()) {
+        const pend = pedidoActivo(pedidosPropios(), o);
         const libre = o.ejemplares.find((e) => e.estado === 'disponible');
         if (pend) cuerpo.append(el('div', { class: 'aviso' }, `Ya tenés un pedido para esta obra (${pend.estado}).`));
         else if (libre) cuerpo.append(formSolicitud(o, libre));
@@ -999,6 +1002,7 @@
         if (error) { btn.disabled = false; return aviso('No se pudo enviar el pedido.', true); }
         cerrarModal(); aviso('Pedido enviado. La secretaría lo va a revisar.');
         await cargarPedidos(); armarTabs();
+        if (vistaActual === 'pedidos') pintarPedidos();
       } }, 'Solicitar préstamo');
       return el('div', { class: 'bloque' }, el('h4', {}, 'Solicitar esta obra'),
         el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Retiro'), retiro), el('div', {}, el('label', {}, 'Devolución'), devol)),
@@ -1331,7 +1335,7 @@
         const z = plazoPedido(p);
         c.append(el('div', { class: 'item' },
           el('div', { class: 'fila entre' }, el('h3', {}, tituloPedido(p)), el('div', { class: 'fila' }, z && el('span', { class: `plazo ${z.clase}` }, z.texto), el('span', { class: `estado ${p.estado}` }, capital(p.estado)))),
-          el('div', {}, `${nombreMostrar(s)} · ${s ? s.email : ''} · ${s ? ROLES[s.rol] || s.rol : ''}`),
+          el('div', {}, `${nombreMostrar(s)} · ${s ? s.email : ''} · ${s ? ROLES[s.rol] || s.rol : ''}${p.solicitante_id === yo.id ? ' · (vos)' : ''}`),
           el('div', { class: 'suave' }, `${p.ejemplares ? p.ejemplares.codigo : ''} · Pedido ${fechaCorta(p.created_at)} · Retiro ${fechaCorta(p.fecha_retiro)} · Devolución ${fechaCorta(p.fecha_devolucion)}`),
           p.motivo && el('div', {}, 'Motivo: ' + p.motivo),
           p.comentario_gestion && el('div', { class: 'suave' }, 'Comentario: ' + p.comentario_gestion),
