@@ -280,6 +280,23 @@
   .marca h1, h2 { font-weight: 700; }
   body::before { opacity: .05; }
   @media (max-width: 520px) { .utec-logo img { height: 22px; } .marca { gap: .45rem; } .marca small { display: none; } .logo-carrera { width: 32px; height: 32px; } .sep { min-height: 28px; margin: 0 .1rem; } }
+  /* Cabecera compacta en móvil */
+  @media (max-width: 700px) {
+    header.top { padding: .4rem .7rem; padding-top: calc(.4rem + env(safe-area-inset-top)); border-bottom-width: 3px; }
+    .top-in { gap: .35rem .5rem; flex-wrap: wrap; }
+    .top-in > .marca { flex: 1 1 auto; min-width: 0; }
+    .top-in > .usuario { display: contents; }
+    .marca h1 { font-size: 1.05rem; white-space: nowrap; }
+    #btn-tema { order: 2; padding: .3rem .55rem; font-size: .95rem; }
+    #usuario { order: 3; flex: 1 0 100%; flex-wrap: nowrap; gap: .4rem; }
+    #usuario .rol { font-size: .7rem; padding: .15rem .55rem; white-space: nowrap; }
+    #usuario select#ver-como { flex: 1 1 auto; min-width: 0; max-width: none; padding: .25rem .4rem; font-size: .82rem; }
+    #usuario #btn-salir, #usuario #btn-instalar { padding: .3rem .7rem; font-size: .82rem; margin-left: auto; }
+    #usuario select#ver-como ~ #btn-salir { margin-left: 0; }
+    #banner-vista { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; padding: .4rem .6rem; font-size: .78rem; line-height: 1.3; margin-bottom: .6rem; }
+    #banner-vista.oculto { display: none; } #banner-vista span { flex: 1 1 auto; min-width: 0; }
+    #banner-vista button { flex: none; padding: .3rem .6rem; font-size: .78rem; white-space: nowrap; }
+  }
 </style>
 </head>
 <body>
@@ -546,8 +563,8 @@
       const activo = yo && yo.rol === 'admin' && rolVista && ROLES[rolVista];
       b.classList.toggle('oculto', !activo);
       if (!activo) return;
-      b.append(el('span', {}, `Estás viendo la app como ${ROLES[rolVista]} (vista de prueba). Tus permisos reales siguen siendo los de administrador.`),
-        el('button', { class: 'sec', onclick: () => cambiarVista(null) }, 'Volver a Administrador'));
+      b.append(el('span', {}, `Vista de prueba como ${ROLES[rolVista]}. Tus permisos siguen siendo de administrador.`),
+        el('button', { class: 'sec', onclick: () => cambiarVista(null) }, 'Volver'));
     }
     async function cambiarVista(nuevo) {
       rolVista = nuevo;
