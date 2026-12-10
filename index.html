@@ -214,6 +214,56 @@
 #vista-normas > div.card::before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:260px;height:260px;background:url(icons/unit-marca.png) no-repeat center/contain;opacity:.10;pointer-events:none}
 #vista-normas > div.card > *{position:relative}
 :root[data-tema="oscuro"] #vista-normas > div.card::before{filter:brightness(0) invert(1);opacity:.07}
+
+    /* Celular: catálogo en filas compactas y detalle en hoja inferior */
+    .solo-movil { display: none; }
+    .libro .cod { display: none; }
+    @keyframes subir { from { transform: translateY(100%); } to { transform: none; } }
+    @media (max-width: 700px) {
+      .solo-movil { display: inline-flex; align-items: center; justify-content: center; }
+      #vista-catalogo .stats { display: flex; overflow-x: auto; gap: .4rem; background: none; border: 0; border-radius: 0; margin-bottom: .7rem; padding-bottom: .15rem; }
+      #vista-catalogo .stat { flex: none; display: flex; align-items: baseline; gap: .4rem; padding: .4rem .8rem; border: 1px solid var(--linea); border-radius: 999px; background: var(--card); white-space: nowrap; }
+      #vista-catalogo .stat:last-child { border-right: 1px solid var(--linea); }
+      #vista-catalogo .stat:nth-child(2) { display: none; }
+      #vista-catalogo .stat b { display: inline; font-size: 1rem; }
+      #vista-catalogo .stat span { font-size: .8rem; }
+      #vista-catalogo .stat.sel { box-shadow: none; border-color: var(--marca); background: var(--marca-cl); }
+      #alterna, #btn-csv { display: none; }
+      .filtros { grid-template-columns: 1fr auto; }
+      .filtros input { grid-column: auto; min-width: 0; }
+      .filtros select { display: none; grid-column: 1 / -1; }
+      .filtros.abierto select { display: block; }
+      #lista-libros.grilla { display: block; background: var(--card); border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; }
+      .libro { display: flex; align-items: center; width: 100%; min-height: 62px; padding: .55rem .9rem; border: 0; border-bottom: 1px solid var(--linea); border-radius: 0; transform: none; box-shadow: none; }
+      .libro:last-child { border-bottom: 0; }
+      .libro:hover { transform: none; box-shadow: none; }
+      .libro .lomo, .libro .chips, .libro .copias { display: none; }
+      .libro .cod { display: inline; }
+      .libro .datos-l { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .7rem; row-gap: .1rem; padding: 0; width: 100%; align-items: center; }
+      .libro .titulo { grid-column: 1; font-size: .98rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .libro .autor { grid-column: 1; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .libro .pie { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; }
+      .libro .estado { font-size: .78rem; padding: .25rem .6rem .25rem .5rem; white-space: nowrap; }
+      #modal { align-items: flex-end; padding: 0; }
+      .ventana { max-width: none; max-height: 90vh; overflow-y: auto; border-radius: 16px 16px 0 0; animation: subir .22s ease-out; }
+      .ventana::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--linea); margin: .55rem auto 0; }
+    }
+    @media (max-width: 700px) and (prefers-reduced-motion: reduce) { .ventana { animation: none; } }
+    @media (max-width:700px){ .dos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .dos input{min-width:0;max-width:100%} }
+
+  .chips-filtros{display:flex;flex-wrap:wrap;gap:.4rem;margin:-.4rem 0 .8rem}
+  .chips-filtros:empty{display:none}
+  .chip-x{font-size:.8rem;padding:.25rem .7rem;border-radius:999px;background:var(--sec,#e3eaee);color:var(--texto);border:1px solid var(--linea);cursor:pointer}
+  @media (min-width:1000px){
+    #vista-catalogo .filtros{position:sticky;top:68px;z-index:6;background:var(--fondo);padding:.5rem 0;margin-top:-.5rem;box-shadow:0 8px 8px -8px rgba(0,60,90,.18)}
+    #modal.lateral{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(0,0,0,.28)}
+    #modal.lateral .ventana{max-width:480px;height:100%;border-radius:0;overflow-y:auto;border-top:0;border-left:6px solid var(--acento);animation:entrar .2s ease-out}
+    @keyframes entrar{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+    #vista-pedidos .item{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1.5rem;align-items:start}
+    #vista-pedidos .item > .acciones{grid-column:2;grid-row:1 / span 5;flex-direction:column;align-items:stretch;margin-top:0;min-width:170px}
+    #vista-pedidos .item .plazo{font-size:1rem;padding:.3rem .8rem}
+  }
+  @media (prefers-reduced-motion:reduce){ #modal.lateral .ventana{animation:none} }
 </style>
 </head>
 <body>
@@ -288,6 +338,7 @@
         </div>
         <div class="filtros">
           <input id="filtro" type="search" placeholder="Buscar por título, autor o código (B001, LIB-024…)" />
+          <button type="button" id="btn-filtros" class="sec solo-movil" aria-expanded="false">Filtros</button>
           <select id="f-estado"></select>
           <select id="f-area"></select>
           <select id="f-tipo"></select>
@@ -607,14 +658,31 @@
       if (o.disp === 0) return ['rechazado', `0 de ${o.total} disponibles`];
       return ['prestado', `${o.disp} de ${o.total} disponibles`];
     }
+    const esMovil = window.matchMedia('(max-width: 700px)');
+    esMovil.addEventListener('change', () => { if (yo) pintarCatalogo(); });
+    $('btn-filtros').addEventListener('click', () => {
+      const abierto = $('btn-filtros').parentElement.classList.toggle('abierto');
+      $('btn-filtros').setAttribute('aria-expanded', abierto);
+    });
     function pintarCatalogo() {
       pintarStats();
+      const activos = ['f-estado', 'f-area', 'f-tipo', 'f-origen'].filter((id) => $(id).value).length;
+      $('btn-filtros').textContent = activos ? `Filtros (${activos})` : 'Filtros';
+      let chips = $('chips-filtros');
+      if (!chips) { chips = el('div', { id: 'chips-filtros', class: 'chips-filtros' }); document.querySelector('.filtros').after(chips); }
+      vaciar(chips);
+      for (const [id, nom] of [['f-estado', 'Estado'], ['f-area', 'Área'], ['f-tipo', 'Tipo'], ['f-origen', 'Origen']]) {
+        const sel = $(id); if (!sel.value) continue;
+        chips.append(el('button', { type: 'button', class: 'chip-x', 'aria-label': `Quitar filtro ${nom}`, onclick: () => { sel.value = ''; if (id === 'f-estado') filtroEstado = ''; pintarCatalogo(); } },
+          `${nom}: ${sel.options[sel.selectedIndex].text} ✕`));
+      }
       const lista = obrasFiltradas();
       $('contador').textContent = `${lista.length} de ${obras.length} obras`;
       const cont = vaciar($('lista-libros'));
-      cont.className = modoVista === 'lista' ? '' : 'grilla';
+      const tabla = modoVista === 'lista' && !esMovil.matches;
+      cont.className = tabla ? '' : 'grilla';
       document.querySelectorAll('#alterna button').forEach((b) => b.classList.toggle('on', b.dataset.m === modoVista));
-      if (modoVista === 'lista' && lista.length) { cont.append(tablaLibros(lista)); return; }
+      if (tabla && lista.length) { cont.append(tablaLibros(lista)); return; }
       if (!lista.length) { cont.append(el('div', { class: 'vacio', style: 'grid-column:1/-1' }, 'No hay obras que coincidan con la búsqueda.')); return; }
       for (const o of lista) {
         const [clase, texto] = estadoObra(o);
@@ -623,7 +691,7 @@
           el('div', { class: 'lomo', 'aria-hidden': 'true' }, el('small', {}, o.codigo.slice(0, 1)), el('b', {}, o.codigo.slice(1))),
           el('div', { class: 'datos-l' },
             el('div', { class: 'titulo' }, o.titulo),
-            el('div', { class: 'autor' }, o.autor || 'Autor no indicado'),
+            el('div', { class: 'autor' }, el('span', { class: 'cod' }, o.codigo + ' · '), o.autor || 'Autor no indicado'),
             el('div', { class: 'chips' }, o.area && el('span', { class: 'chip' }, o.area), el('span', { class: 'chip gris' }, MATERIAL[o.material])),
             el('div', { class: 'pie' }, el('span', { class: `estado ${clase}` }, texto), el('span', { class: 'copias' }, `${o.disp} de ${o.total} ${o.total === 1 ? 'copia' : 'copias'}`)))));
       }
@@ -674,7 +742,7 @@
         el('div', { class: 'cuerpo' }, cuerpo)));
       m.classList.remove('oculto');
     }
-    function cerrarModal() { $('modal').classList.add('oculto'); vaciar($('modal')); }
+    function cerrarModal() { $('modal').classList.add('oculto'); $('modal').classList.remove('lateral'); vaciar($('modal')); }
     $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) cerrarModal(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModal(); });
 
@@ -743,6 +811,7 @@
         }
       }
       abrirModal(o.titulo, cuerpo, o.autor);
+      if (window.matchMedia('(min-width: 1000px)').matches) $('modal').classList.add('lateral');
     }
 
     function formSolicitud(o, libre) {
