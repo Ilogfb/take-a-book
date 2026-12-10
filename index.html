@@ -290,9 +290,11 @@
     #btn-tema { order: 2; padding: .3rem .55rem; font-size: .95rem; }
     #usuario { order: 3; flex: 1 0 100%; flex-wrap: nowrap; gap: .4rem; }
     #usuario .rol { font-size: .7rem; padding: .15rem .55rem; white-space: nowrap; }
-    #usuario select#ver-como { flex: 1 1 auto; min-width: 0; max-width: none; padding: .25rem .4rem; font-size: .82rem; }
-    #usuario #btn-salir, #usuario #btn-instalar { padding: .3rem .7rem; font-size: .82rem; margin-left: auto; }
-    #usuario select#ver-como ~ #btn-salir { margin-left: 0; }
+    #usuario .rol[data-corto="Admin"] { font-size: 0; }
+    #usuario .rol[data-corto="Admin"]::after { content: attr(data-corto); font-size: .7rem; }
+    #usuario select#ver-como { flex: 0 0 auto; width: 7.5rem; min-width: 0; max-width: 7.5rem; padding: .25rem .4rem; font-size: .82rem; }
+    #usuario #btn-salir, #usuario #btn-instalar { padding: .3rem .7rem; font-size: .82rem; }
+    #usuario #btn-salir { margin-left: auto; }
     #banner-vista { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; padding: .4rem .6rem; font-size: .78rem; line-height: 1.3; margin-bottom: .6rem; }
     #banner-vista.oculto { display: none; } #banner-vista span { flex: 1 1 auto; min-width: 0; }
     #banner-vista button { flex: none; padding: .3rem .6rem; font-size: .78rem; white-space: nowrap; }
@@ -535,7 +537,7 @@
       if (perfil.rol === 'pendiente') { mostrarError('Tu cuenta espera la aprobación de la secretaría de carrera.'); await db.auth.signOut(); return; }
       yo = perfil;
       $('nombre').textContent = nombreMostrar(perfil);
-      $('rol').textContent = ROLES[perfil.rol] || perfil.rol;
+      $('rol').textContent = ROLES[perfil.rol] || perfil.rol; $('rol').dataset.corto = perfil.rol === 'admin' ? 'Admin' : '';
       armarVerComo();
       $('usuario').classList.remove('oculto');
       $('pantalla-login').classList.add('oculto');
