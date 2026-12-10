@@ -1,6 +1,6 @@
 // Service worker de TAB: cachea la interfaz para que abra rápido y sea instalable.
 // Los datos (Supabase) siempre van a la red; nunca se cachean.
-const CACHE = 'tab-v32';
+const CACHE = 'tab-v33';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/utec-marca.png', './icons/unit-marca.png'];
 
 self.addEventListener('install', (e) => {
