@@ -283,32 +283,14 @@
   /* Cabecera compacta en móvil */
   @media (max-width: 700px) {
     header.top { padding: .4rem .7rem; padding-top: calc(.4rem + env(safe-area-inset-top)); border-bottom-width: 3px; }
-    .top-in { gap: .35rem .5rem; flex-wrap: wrap; }
+    .top-in { gap: .35rem .5rem; flex-wrap: nowrap; }
+    #btn-tema { padding: .35rem .6rem; }
     .top-in > .marca { flex: 1 1 auto; min-width: 0; }
-    .top-in > .usuario { display: contents; }
     .marca h1 { font-size: 1.05rem; white-space: nowrap; }
-    #btn-tema { order: 2; padding: .3rem .55rem; font-size: .95rem; }
-    #usuario { order: 3; flex: 1 0 100%; flex-wrap: nowrap; gap: .4rem; }
-    #usuario .rol { font-size: .7rem; padding: .15rem .55rem; white-space: nowrap; }
-    #usuario .rol[data-corto="Admin"] { font-size: 0; }
-    #usuario .rol[data-corto="Admin"]::after { content: attr(data-corto); font-size: .7rem; }
-    #usuario #ver-como { flex: 0 0 auto; padding: .3rem .7rem; font-size: .82rem; white-space: nowrap; }
-    #usuario #btn-salir, #usuario #btn-instalar { padding: .3rem .7rem; font-size: .82rem; }
-    #usuario #btn-salir { margin-left: auto; }
     #banner-vista { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; padding: .4rem .6rem; font-size: .78rem; line-height: 1.3; margin-bottom: .6rem; }
     #banner-vista.oculto { display: none; } #banner-vista span { flex: 1 1 auto; min-width: 0; }
     #banner-vista button { flex: none; padding: .3rem .6rem; font-size: .78rem; white-space: nowrap; }
   }
-  /* Menú "Ver como" */
-  header.top #ver-como.activo { background: var(--ambar-cl); color: var(--ambar); font-weight: 700; }
-  .menu-vista { position: fixed; z-index: 60; min-width: 230px; background: var(--card); color: var(--texto); border: 1px solid var(--linea); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: .35rem; }
-  .menu-vista .t { font-size: .72rem; color: var(--suave); padding: .4rem .7rem .25rem; }
-  .menu-vista button { display: flex; align-items: center; gap: .7rem; width: 100%; text-align: left; background: none; color: var(--texto); padding: .6rem .7rem; border-radius: 10px; font-size: .92rem; }
-  .menu-vista button:hover { background: var(--sec); }
-  .menu-vista button span:last-child { display: flex; flex-direction: column; line-height: 1.2; }
-  .menu-vista small { color: var(--suave); font-size: .74rem; }
-  .menu-vista .dot { flex: none; width: 18px; height: 18px; border: 2px solid var(--linea); border-radius: 50%; }
-  .menu-vista .on .dot { border-color: var(--marca); background: radial-gradient(var(--marca) 42%, transparent 48%); }
   /* Colores de disponibilidad: paleta institucional UTEC */
   :root { --e-verde: #86BB4C; --e-verde-t: #000; --e-amar: #F6CA21; --e-amar-t: #000; --e-nar: #DE7A27; --e-nar-t: #000; --e-rojo: #DF2B31; --e-rojo-t: #fff; --e-azul: #184897; --e-azul-t: #fff; }
   :root[data-tema="oscuro"] { --e-azul: #3f70d8; }
@@ -317,6 +299,50 @@
   .estado.prestado, .estado.entregado, .libro .estado.prestado, .libro .estado.entregado { background: var(--e-nar); color: var(--e-nar-t); }
   .estado.solicitado, .estado.aprobado, .libro .estado.solicitado, .libro .estado.aprobado { background: var(--e-azul); color: var(--e-azul-t); }
   .estado.rechazado, .estado.reparacion, .estado.baja, .libro .estado.rechazado, .libro .estado.reparacion, .libro .estado.baja { background: var(--e-rojo); color: var(--e-rojo-t); }
+
+  /* Menú de opciones (usuario) */
+  #btn-opciones { display: flex; align-items: center; gap: .5rem; padding: .25rem .6rem .25rem .3rem; border-radius: 999px; }
+  #btn-opciones .ini { width: 30px; height: 30px; border-radius: 50%; background: var(--marca); color: #000; display: grid; place-items: center; font-weight: 700; font-size: .9rem; flex: none; }
+  #btn-opciones .nom { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  #btn-opciones .rol { white-space: nowrap; }
+  #btn-opciones .chev { font-size: .7rem; opacity: .7; }
+  #btn-opciones.vista { box-shadow: 0 0 0 2px var(--e-amar); }
+  #btn-opciones.vista .rol { background: var(--e-amar); color: #000; }
+  .menu-op .rol-cab { font-weight: 600; color: var(--marca-texto); }
+  .marca { min-width: 0; } .marca h1 { overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 700px) { #btn-opciones .nom { display: none; } #btn-opciones:not(.vista) .rol { display: none; } #btn-opciones { padding: .25rem .5rem .25rem .3rem; } }
+  .menu-op { position: fixed; z-index: 60; width: min(290px, calc(100vw - 16px)); background: var(--card); color: var(--texto); border: 1px solid var(--linea); border-radius: 16px; box-shadow: 0 12px 34px rgba(0,0,0,.28); padding: .4rem; }
+  .menu-op .op-cab { padding: .55rem .75rem .6rem; display: flex; flex-direction: column; line-height: 1.25; }
+  .menu-op .op-cab small { color: var(--suave); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; }
+  .menu-op .op-t { font-size: .72rem; font-weight: 600; color: var(--suave); padding: .35rem .75rem .15rem; }
+  .menu-op .op-sep { height: 1px; background: var(--linea); margin: .35rem .3rem; }
+  .menu-op .op-fila { display: flex; align-items: center; gap: .7rem; width: 100%; text-align: left; background: none; color: var(--texto); padding: .55rem .75rem; border-radius: 10px; font-size: .92rem; font-weight: 500; text-transform: none; letter-spacing: 0; }
+  .menu-op .op-fila:hover { background: var(--sec); }
+  .menu-op .gr { flex: 1; }
+  .menu-op .ico { width: 1.1rem; text-align: center; }
+  .menu-op .peligro { color: var(--rojo); }
+  .menu-op .dot { flex: none; width: 16px; height: 16px; border: 2px solid var(--linea); border-radius: 50%; }
+  .menu-op .on .dot { border-color: var(--marca); background: radial-gradient(var(--marca) 42%, transparent 48%); }
+  .menu-op .on { font-weight: 700; }
+  .menu-op .sw { flex: none; width: 36px; height: 20px; border-radius: 99px; background: var(--sec-h); position: relative; transition: background .2s; }
+  .menu-op .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .menu-op .sw.on { background: var(--marca); } .menu-op .sw.on::after { transform: translateX(16px); }
+
+  /* Resumen del catálogo */
+  .resumen { background: var(--card); border: 1px solid var(--linea); border-radius: 16px; padding: .85rem 1rem .8rem; margin-bottom: 1rem; display: grid; gap: .6rem; }
+  .resumen .res-tot { color: var(--suave); font-size: .9rem; font-weight: 500; display: flex; align-items: baseline; gap: .3rem; flex-wrap: wrap; }
+  .resumen .res-tot b { font-size: 1.6rem; line-height: 1; font-weight: 700; color: var(--texto); }
+  .resumen .res-tot b + b, .resumen .res-tot i + b { margin-left: .1rem; }
+  .resumen .res-tot i { font-style: normal; margin: 0 .15rem; }
+  .res-barra { display: flex; gap: 2px; height: 10px; border-radius: 99px; overflow: hidden; background: var(--sec); }
+  .res-barra .seg.v { background: var(--e-verde); } .res-barra .seg.n { background: var(--e-nar); } .res-barra .seg.z { background: var(--e-azul); } .res-barra .seg.r { background: var(--e-rojo); }
+  .res-ley { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .resumen .ley { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .75rem; border-radius: 999px; border: 1px solid var(--linea); background: none; color: var(--texto); font-size: .82rem; font-weight: 500; text-transform: none; letter-spacing: 0; }
+  .resumen .ley:hover { background: var(--sec); }
+  .resumen .ley.sel { border-color: var(--marca); background: var(--marca-cl); }
+  .resumen .ley b { font-weight: 700; }
+  .resumen .ley i { width: .6rem; height: .6rem; border-radius: 50%; }
+  .resumen .ley i.v { background: var(--e-verde); } .resumen .ley i.n { background: var(--e-nar); } .resumen .ley i.r { background: var(--e-rojo); }
 </style>
 </head>
 <body>
@@ -328,13 +354,9 @@
       </div>
       <div class="usuario">
         <button id="btn-tema" class="sec" title="Cambiar entre modo claro y oscuro" aria-label="Cambiar tema"></button>
-      <div id="usuario" class="usuario oculto">
-        <span>Hola, <b id="nombre"></b></span>
-        <span class="rol" id="rol"></span>
-        <button id="ver-como" type="button" class="sec oculto" aria-haspopup="true" aria-expanded="false" title="Ver la app como otro rol (solo cambia la pantalla, no tus permisos)"></button>
-        <button id="btn-instalar" class="sec oculto">Instalar app</button>
-        <button id="btn-salir" class="sec">Salir</button>
-      </div>
+        <div id="usuario" class="usuario oculto">
+          <button id="btn-opciones" type="button" class="sec" aria-haspopup="true" aria-expanded="false" aria-label="Opciones"></button>
+        </div>
       </div>
     </div>
   </header>
@@ -382,7 +404,7 @@
 
       <!-- Catálogo -->
       <div id="vista-catalogo">
-        <div class="stats" id="stats"></div>
+        <div class="resumen" id="stats"></div>
         <div class="fila entre" style="margin-bottom:.8rem">
           <div class="fila"><div class="alterna" id="alterna">
             <button data-m="tarjetas">Tarjetas</button><button data-m="lista">Lista</button></div>
@@ -459,10 +481,11 @@
       $('btn-tema').title = t === 'oscuro' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
     }
     aplicarTema(document.documentElement.getAttribute('data-tema') || 'claro');
-    $('btn-tema').addEventListener('click', () => {
+    function alternarTema() {
       const t = document.documentElement.getAttribute('data-tema') === 'oscuro' ? 'claro' : 'oscuro';
       aplicarTema(t); try { localStorage.setItem('tab-tema', t); } catch (e) {}
-    });
+    }
+    $('btn-tema').addEventListener('click', alternarTema);
 
     let yo = null;          // perfil actual
     let obras = [];
@@ -537,13 +560,12 @@
       renovarCaptcha();
       if (error) mostrarError('Correo o contraseña incorrectos.');
     });
-    $('btn-salir').addEventListener('click', () => db.auth.signOut());
 
     // ---------- Sesión ----------
     async function mostrarSesion(session) {
       if (!session) {
         yo = null;
-        $('pantalla-app').classList.add('oculto'); $('usuario').classList.add('oculto');
+        $('pantalla-app').classList.add('oculto'); $('usuario').classList.add('oculto'); $('btn-tema').classList.remove('oculto'); cerrarOpciones();
         $('pantalla-login').classList.remove('oculto');
         return;
       }
@@ -554,9 +576,8 @@
       }
       if (perfil.rol === 'pendiente') { mostrarError('Tu cuenta espera la aprobación de la secretaría de carrera.'); await db.auth.signOut(); return; }
       yo = perfil;
-      $('nombre').textContent = nombreMostrar(perfil);
-      $('rol').textContent = ROLES[perfil.rol] || perfil.rol; $('rol').dataset.corto = perfil.rol === 'admin' ? 'Admin' : '';
-      armarVerComo();
+      armarOpciones();
+      $('btn-tema').classList.add('oculto');
       $('usuario').classList.remove('oculto');
       $('pantalla-login').classList.add('oculto');
       $('pantalla-app').classList.remove('oculto');
@@ -569,35 +590,58 @@
     }
 
     // ---------- Ver como (solo administrador) ----------
-    function cerrarMenuVista() {
-      const m = $('menu-vista'); if (m) m.remove();
-      $('ver-como').setAttribute('aria-expanded', 'false');
+    function cerrarOpciones() {
+      const m = $('menu-op'); if (m) m.remove();
+      const b = $('btn-opciones'); if (b) b.setAttribute('aria-expanded', 'false');
     }
-    function armarVerComo() {
-      const btn = $('ver-como'); cerrarMenuVista();
-      if (!yo || yo.rol !== 'admin') { btn.classList.add('oculto'); rolVista = null; return; }
-      const activa = rolVista && ROLES[rolVista];
-      btn.textContent = activa ? '👁 ' + ROLES[rolVista] : '👁 Ver como';
-      btn.classList.toggle('activo', !!activa);
-      btn.classList.remove('oculto');
+    function armarOpciones() {
+      const btn = $('btn-opciones'); cerrarOpciones();
+      if (!yo) return;
+      const esAdm = yo.rol === 'admin';
+      const activa = esAdm && rolVista && ROLES[rolVista];
+      const nombre = nombreMostrar(yo);
+      vaciar(btn).append(
+        el('span', { class: 'ini' }, (nombre || '?').charAt(0).toUpperCase()),
+        el('span', { class: 'nom' }, nombre),
+        el('span', { class: 'rol' }, activa ? '👁 ' + ROLES[rolVista] : (esAdm ? 'Admin' : (ROLES[yo.rol] || yo.rol))),
+        el('span', { class: 'chev', 'aria-hidden': 'true' }, '▾'));
+      btn.classList.toggle('vista', !!activa);
       btn.onclick = (ev) => {
         ev.stopPropagation();
-        if ($('menu-vista')) return cerrarMenuVista();
-        const opciones = [['', 'Administrador', 'Mi vista real']].concat(Object.entries(ROLES).filter(([v]) => v !== 'admin' && v !== 'pendiente').map(([v, t]) => [v, t, 'Ver como ' + t.toLowerCase()]));
-        const menu = el('div', { id: 'menu-vista', class: 'menu-vista', role: 'menu' }, [
-          el('div', { class: 't' }, 'Ver la app como…'),
-          ...opciones.map(([v, t, d]) => el('button', { type: 'button', role: 'menuitemradio', class: (rolVista || '') === v ? 'on' : '', 'aria-checked': String((rolVista || '') === v), onclick: () => { cerrarMenuVista(); if ((rolVista || '') !== v) cambiarVista(v || null); } },
-            [el('span', { class: 'dot' }), el('span', {}, [el('b', {}, t), el('small', {}, d)])]))
-        ]);
+        if ($('menu-op')) return cerrarOpciones();
+        const oscuro = () => document.documentElement.getAttribute('data-tema') === 'oscuro';
+        const filas = [el('div', { class: 'op-cab' }, el('b', {}, nombre), el('small', {}, yo.email || ''), el('small', { class: 'rol-cab' }, ROLES[yo.rol] || yo.rol))];
+        if (esAdm) {
+          filas.push(el('div', { class: 'op-t' }, 'Ver la app como'));
+          const opc = [['', 'Administrador (mi vista)']].concat(Object.entries(ROLES).filter(([v]) => v !== 'admin' && v !== 'pendiente'));
+          for (const [v, t] of opc) {
+            const on = (rolVista || '') === v;
+            filas.push(el('button', { type: 'button', role: 'menuitemradio', class: 'op-fila' + (on ? ' on' : ''), 'aria-checked': String(on),
+              onclick: () => { cerrarOpciones(); if (!on) cambiarVista(v || null); } }, el('span', { class: 'dot' }), el('span', {}, t)));
+          }
+          filas.push(el('div', { class: 'op-sep' }));
+        }
+        const sw = el('span', { class: 'sw' + (oscuro() ? ' on' : '') });
+        filas.push(el('button', { type: 'button', role: 'menuitemcheckbox', class: 'op-fila', 'aria-checked': String(oscuro()),
+          onclick: (e) => { alternarTema(); sw.classList.toggle('on', oscuro()); e.currentTarget.setAttribute('aria-checked', String(oscuro())); } },
+          el('span', { class: 'ico' }, '🌙'), el('span', { class: 'gr' }, 'Modo oscuro'), sw));
+        if (promptInstalar) filas.push(el('button', { type: 'button', class: 'op-fila', onclick: async () => {
+          cerrarOpciones(); promptInstalar.prompt(); await promptInstalar.userChoice; promptInstalar = null; } },
+          el('span', { class: 'ico' }, '📲'), el('span', { class: 'gr' }, 'Instalar app')));
+        filas.push(el('div', { class: 'op-sep' }));
+        filas.push(el('button', { type: 'button', class: 'op-fila peligro', onclick: () => { cerrarOpciones(); db.auth.signOut(); } },
+          el('span', { class: 'ico' }, '🚪'), el('span', { class: 'gr' }, 'Cerrar sesión')));
+        const menu = el('div', { id: 'menu-op', class: 'menu-op', role: 'menu' }, filas);
         document.body.append(menu);
         const r = btn.getBoundingClientRect();
-        menu.style.top = (r.bottom + 6) + 'px';
-        menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+        menu.style.top = (r.bottom + 8) + 'px';
+        menu.style.right = Math.max(8, innerWidth - r.right) + 'px';
         btn.setAttribute('aria-expanded', 'true');
       };
     }
-    document.addEventListener('click', (e) => { if (!e.target.closest('#menu-vista')) cerrarMenuVista(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenuVista(); });
+    function armarVerComo() { armarOpciones(); }
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu-op')) cerrarOpciones(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarOpciones(); });
     function pintarBannerVista() {
       const b = $('banner-vista'); vaciar(b);
       const activo = yo && yo.rol === 'admin' && rolVista && ROLES[rolVista];
@@ -716,14 +760,18 @@
     function pintarStats() {
       const todos = obras.flatMap((o) => o.ejemplares);
       const cuenta = (e) => todos.filter((x) => x.estado === e).length;
-      const fuera = cuenta('reparacion') + cuenta('baja');
-      const defs = [['', 'Obras en catálogo', obras.length, ''], ['', 'Ejemplares', todos.length, ''], ['disponible', 'Copias disponibles', cuenta('disponible'), 'v'], ['prestado', 'Copias prestadas', cuenta('prestado'), 'a']];
-      if (fuera) defs.push(['fuera', 'Reparación / baja', fuera, 'r']);
+      const disp = cuenta('disponible'), pres = cuenta('prestado'), fuera = cuenta('reparacion') + cuenta('baja');
+      const otros = todos.length - disp - pres - fuera;
+      const ir = (v) => () => { filtroEstado = v; armarFiltros(); pintarCatalogo(); };
       const cont = vaciar($('stats'));
-      defs.forEach(([valor, texto, n, c], i) => {
-        cont.append(el('button', { class: `stat ${c} ${filtroEstado === valor && (i !== 1) && (valor !== '' || i === 0) ? 'sel' : ''}`, onclick: () => { filtroEstado = valor; armarFiltros(); pintarCatalogo(); } },
-          el('b', {}, n), el('span', {}, texto)));
-      });
+      const ley = [['disponible', disp, disp === 1 ? 'disponible' : 'disponibles', 'v'], ['prestado', pres, pres === 1 ? 'prestado' : 'prestados', 'n']];
+      if (fuera) ley.push(['fuera', fuera, 'en reparación o baja', 'r']);
+      cont.append(
+        el('div', { class: 'res-tot' }, el('b', {}, obras.length), ' obras', el('i', {}, '·'), el('b', {}, todos.length), ' ejemplares'),
+        el('div', { class: 'res-barra', role: 'img', 'aria-label': `${disp} disponibles de ${todos.length} ejemplares` },
+          [[disp, 'v'], [pres, 'n'], [otros, 'z'], [fuera, 'r']].filter(([n]) => n > 0).map(([n, c]) => el('span', { class: 'seg ' + c, style: 'flex:' + n }))),
+        el('div', { class: 'res-ley' }, ley.map(([v, n, t, c]) => el('button', { type: 'button', class: 'ley' + (filtroEstado === v ? ' sel' : ''), onclick: ir(filtroEstado === v ? '' : v) },
+          el('i', { class: c }), el('b', {}, n), ' ' + t))));
     }
     function estadoObra(o) {
       // Devuelve [clase, texto] para la etiqueta de la tarjeta / fila
@@ -1348,12 +1396,7 @@
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
     let promptInstalar;
     window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault(); promptInstalar = e; $('btn-instalar').classList.remove('oculto');
-    });
-    $('btn-instalar').addEventListener('click', async () => {
-      if (!promptInstalar) return;
-      promptInstalar.prompt(); await promptInstalar.userChoice;
-      promptInstalar = null; $('btn-instalar').classList.add('oculto');
+      e.preventDefault(); promptInstalar = e; if (yo) armarOpciones();
     });
   </script>
 </body>
