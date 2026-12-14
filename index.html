@@ -97,6 +97,8 @@
     .libro:hover { background: var(--card); box-shadow: var(--sombra-h); transform: translate(-2px, -2px); border-color: var(--tinta); }
     .lomo { background: var(--acento); color: #0b2a3a; border-top: 6px solid var(--c, var(--marca)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: .5rem .2rem; font-family: var(--etiqueta); line-height: 1; border-right: 1px solid rgba(11,42,58,.25); }
     .lomo small { font-size: .95rem; font-weight: 700; letter-spacing: 1px; }
+    .enm { font-size: .74rem; font-weight: 600; color: var(--c, var(--marca)); margin-left: .5rem; }
+    :root[data-tema="oscuro"] .enm { filter: brightness(1.5); }
     .lomo b { font-size: 1.85rem; font-weight: 700; letter-spacing: .5px; }
     .libro .datos-l { padding: .85rem 1rem .8rem; display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
     .libro .titulo { font-family: var(--serif); font-weight: 600; font-size: 1.02rem; line-height: 1.28; }
@@ -702,7 +704,7 @@
     // ---------- Datos ----------
     async function cargarLibros() {
       const { data, error } = await db.from('obras')
-        .select('id, codigo, material, titulo, autor, area, ejemplares(id, codigo, copia, formato, origen, estado, notas, codigo_anterior)')
+        .select('id, codigo, material, titulo, autor, area, norma_base_id, ejemplares(id, codigo, copia, formato, origen, estado, notas, codigo_anterior)')
         .order('codigo');
       if (error) { aviso('No se pudo cargar el catálogo.', true); return; }
       obras = data.map((o) => {
@@ -711,6 +713,7 @@
         o.disp = o.ejemplares.filter((e) => e.estado === 'disponible').length;
         return o;
       });
+      for (const o of obras) o.enmiendas = obras.filter((x) => x.material === 'E' && x.norma_base_id === o.id);
       armarFiltros(); pintarCatalogo();
     }
     async function cargarPedidos() {
@@ -778,7 +781,14 @@
     }
 
     // ---------- Catálogo (obras y ejemplares) ----------
-    const MATERIAL = { B: 'Libro', M: 'Revista', S: 'Norma' };
+    const MATERIAL = { B: 'Libro', M: 'Revista', S: 'Norma', E: 'Enmienda' };
+    // Enmiendas y correcciones: obras propias, atadas a la norma que modifican
+    const normaBase = (o) => obras.find((x) => x.id === o.norma_base_id);
+    function etiquetaEnm(o) {
+      if (o.material === 'E') { const b = normaBase(o); return el('span', { class: 'enm' }, b ? `Enmienda de ${b.codigo}` : 'Enmienda'); }
+      const n = o.enmiendas ? o.enmiendas.length : 0;
+      return n ? el('span', { class: 'enm' }, `+${n} ${n === 1 ? 'enmienda' : 'enmiendas'}`) : null;
+    }
     const FORMATOS = ['Original', 'Copia', 'Original + CD'];
     const etiquetaEstado = (e) => (e === 'reparacion' ? 'En reparación' : capital(e));
     let filtroEstado = '';
@@ -807,7 +817,8 @@
     function obrasFiltradas() {
       const q = $('filtro').value.trim().toLowerCase();
       const fa = $('f-area').value, ft = $('f-tipo').value, fo = $('f-origen').value;
-      return obras.filter((o) => cumpleEstado(o, filtroEstado) && (!fa || o.area === fa) && (!ft || o.material === ft) &&
+      // Las enmiendas no ensucian el listado: se ven al filtrar por tipo Enmienda, al buscar o dentro de su norma
+      return obras.filter((o) => cumpleEstado(o, filtroEstado) && (!fa || o.area === fa) && (!ft || o.material === ft) && (o.material !== 'E' || ft === 'E' || q) &&
         (!fo || o.ejemplares.some((e) => e.origen === fo)) &&
         (!q || [o.codigo, o.titulo, o.autor, o.area, ...o.ejemplares.flatMap((e) => [e.codigo, e.codigo_anterior])].some((v) => (v || '').toLowerCase().includes(q))));
     }
@@ -816,12 +827,13 @@
       const cuenta = (e) => todos.filter((x) => x.estado === e).length;
       const disp = cuenta('disponible'), pres = cuenta('prestado'), fuera = cuenta('reparacion') + cuenta('baja');
       const otros = todos.length - disp - pres - fuera;
+      const nEnm = obras.filter((o) => o.material === 'E').length;
       const ir = (v) => () => { filtroEstado = v; armarFiltros(); pintarCatalogo(); };
       const cont = vaciar($('stats'));
       const ley = [['disponible', disp, disp === 1 ? 'disponible' : 'disponibles', 'v'], ['prestado', pres, pres === 1 ? 'prestado' : 'prestados', 'n']];
       if (fuera) ley.push(['fuera', fuera, 'en reparación o baja', 'r']);
       cont.append(
-        el('div', { class: 'res-tot' }, el('b', {}, obras.length), ' obras', el('i', {}, '·'), el('b', {}, todos.length), ' ejemplares'),
+        el('div', { class: 'res-tot' }, el('b', {}, obras.length - nEnm), ' obras', nEnm ? [el('i', {}, '·'), el('b', {}, nEnm), nEnm === 1 ? ' enmienda' : ' enmiendas'] : null, el('i', {}, '·'), el('b', {}, todos.length), ' ejemplares'),
         el('div', { class: 'res-barra', role: 'img', 'aria-label': `${disp} disponibles de ${todos.length} ejemplares` },
           [[disp, 'v'], [pres, 'n'], [otros, 'z'], [fuera, 'r']].filter(([n]) => n > 0).map(([n, c]) => el('span', { class: 'seg ' + c, style: 'flex:' + n }))),
         el('div', { class: 'res-ley' }, ley.map(([v, n, t, c]) => el('button', { type: 'button', class: 'ley' + (filtroEstado === v ? ' sel' : ''), onclick: ir(filtroEstado === v ? '' : v) },
@@ -854,7 +866,8 @@
           `${nom}: ${sel.options[sel.selectedIndex].text} ✕`));
       }
       const lista = obrasFiltradas();
-      $('contador').textContent = `${lista.length} de ${obras.length} obras`;
+      const hayEnm = $('f-tipo').value === 'E' || $('filtro').value.trim();
+      $('contador').textContent = `${lista.length} de ${hayEnm ? obras.length : obras.filter((o) => o.material !== 'E').length} obras`;
       const cont = vaciar($('lista-libros'));
       const tabla = modoVista === 'lista' && !esMovil.matches;
       cont.className = tabla ? '' : 'grilla';
@@ -863,14 +876,14 @@
       if (!lista.length) { cont.append(el('div', { class: 'vacio', style: 'grid-column:1/-1' }, 'No hay obras que coincidan con la búsqueda.')); return; }
       for (const o of lista) {
         const [clase, texto] = estadoObra(o);
-        const col = { B: '#0086b8', M: '#d9480f', S: '#5f7f1d' }[o.material] || '#0086b8';
+        const col = { B: '#0086b8', M: '#d9480f', S: '#5f7f1d', E: '#6b4fa0' }[o.material] || '#0086b8';
         cont.append(el('button', { class: 'libro', style: `--c:${col}`, onclick: () => verObra(o), 'aria-label': `${o.titulo}, ${o.codigo}` },
           el('div', { class: 'lomo', 'aria-hidden': 'true' }, el('small', {}, o.codigo.slice(0, 1)), el('b', {}, o.codigo.slice(1))),
           el('div', { class: 'datos-l' },
             el('div', { class: 'titulo' }, o.titulo),
             el('div', { class: 'autor' }, el('span', { class: 'cod' }, o.codigo + ' · '), o.autor || 'Autor no indicado'),
             el('div', { class: 'chips' }, o.area && el('span', { class: 'chip' }, o.area), el('span', { class: 'chip gris' }, MATERIAL[o.material])),
-            el('div', { class: 'pie' }, el('span', { class: `estado ${clase}` }, texto), el('span', { class: 'copias' }, `${o.disp} de ${o.total} ${o.total === 1 ? 'copia' : 'copias'}`)))));
+            el('div', { class: 'pie' }, el('span', { class: `estado ${clase}` }, texto), etiquetaEnm(o), el('span', { class: 'copias' }, `${o.disp} de ${o.total} ${o.total === 1 ? 'copia' : 'copias'}`)))));
       }
     }
 
@@ -901,8 +914,8 @@
     $('btn-csv').addEventListener('click', () => {
       const lista = obrasFiltradas();
       const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-      const cab = ['Código', 'Código obra', 'Título', 'Autor', 'Área', 'Tipo', 'Copia', 'Formato', 'Origen', 'Estado', 'Código anterior'];
-      const filas = lista.flatMap((o) => o.ejemplares.map((e) => [e.codigo, o.codigo, o.titulo, o.autor, o.area, MATERIAL[o.material], e.copia, e.formato, e.origen, etiquetaEstado(e.estado), e.codigo_anterior]));
+      const cab = ['Código', 'Código obra', 'Título', 'Autor', 'Área', 'Tipo', 'Copia', 'Formato', 'Origen', 'Estado', 'Código anterior', 'Norma base'];
+      const filas = lista.flatMap((o) => o.ejemplares.map((e) => [e.codigo, o.codigo, o.titulo, o.autor, o.area, MATERIAL[o.material], e.copia, e.formato, e.origen, etiquetaEstado(e.estado), e.codigo_anterior, (normaBase(o) || {}).codigo]));
       const csv = [cab.map(esc).join(';'), ...filas.map((f) => f.map(esc).join(';'))].join('\r\n');
       const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
       const a = el('a', { href: url, download: 'catalogo-TAB.csv' }); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
@@ -933,6 +946,19 @@
       cuerpo.append(el('dl', { class: 'datos' },
         dato('Disponibilidad', el('span', { class: `estado ${clase}` }, texto)),
         dato('Código', o.codigo), dato('Autor', o.autor), dato('Área', o.area), dato('Tipo', MATERIAL[o.material])));
+      if (o.material === 'E') {
+        const b = normaBase(o);
+        cuerpo.append(el('div', { class: 'bloque' }, el('h4', {}, 'Norma que modifica'),
+          b ? el('button', { type: 'button', class: 'sec', onclick: () => { cerrarModal(); verObra(b); } }, `${b.codigo} · ${b.titulo}`) : el('div', { class: 'suave' }, 'Sin norma base asociada.')));
+      }
+      if (o.enmiendas && o.enmiendas.length) {
+        const bl = el('div', { class: 'bloque' }, el('h4', {}, `Enmiendas y correcciones (${o.enmiendas.length})`));
+        for (const m of o.enmiendas) {
+          const [cl, tx] = estadoObra(m);
+          bl.append(el('button', { type: 'button', class: 'sec fila entre', style: 'width:100%;margin-top:.4rem;text-align:left', onclick: () => { cerrarModal(); verObra(m); } }, el('span', {}, `${m.codigo} · ${m.titulo}`), el('span', { class: `estado ${cl}` }, tx)));
+        }
+        cuerpo.append(bl);
+      }
 
       // Solicitud (docentes, estudiantes y administrador)
       if (puedePedir()) {
@@ -979,6 +1005,7 @@
         cuerpo.append(el('div', { class: 'bloque' }, el('h4', {}, 'Gestión de la obra'),
           el('div', { class: 'acciones', style: 'margin-top:0' },
             el('button', { onclick: () => formEjemplar(o, null) }, '+ Agregar copia'),
+            o.material === 'S' && el('button', { class: 'sec', onclick: () => { cerrarModal(); formObra(null, o); } }, '+ Agregar enmienda'),
             el('button', { class: 'sec', onclick: () => formObra(o) }, 'Editar obra'),
             el('button', { class: 'rojo', onclick: () => eliminarObra(o) }, 'Eliminar obra'))));
         if (movs.length) {
@@ -1038,26 +1065,34 @@
     }
 
     // Alta de obra nueva (con N copias) o edición de una obra existente
-    function formObra(o) {
+    function formObra(o, baseInicial) {
       const nueva = !o;
+      const normas = obras.filter((x) => x.material === 'S');
+      const baseSel = (o && o.norma_base_id) || (baseInicial && baseInicial.id);
       const c = {
-        material: el('select', { disabled: !nueva }, Object.entries(MATERIAL).map(([k, t]) => el('option', { value: k, selected: o && o.material === k }, t))),
+        material: el('select', { disabled: !nueva }, Object.entries(MATERIAL).map(([k, t]) => el('option', { value: k, selected: (o && o.material === k) || (!o && baseInicial && k === 'E') }, t))),
         titulo: el('input', { value: o ? o.titulo : '', required: true }),
         autor: el('input', { value: o ? o.autor || '' : '' }),
         area: el('input', { value: o ? o.area || '' : '', list: 'dl-areas' }),
         copias: el('input', { type: 'number', min: 1, max: 50, value: 1 }),
         formato: el('select', {}, FORMATOS.map((f) => el('option', { value: f }, f))),
-        origen: el('input', { value: 'Biblioteca', list: 'dl-origenes' })
+        origen: el('input', { value: 'Biblioteca', list: 'dl-origenes' }),
+        base: el('select', {}, normas.map((n) => el('option', { value: n.id, selected: n.id === baseSel }, `${n.codigo} · ${n.titulo}`)))
       };
+      const filaBase = el('div', {}, el('label', {}, 'Norma que modifica'), c.base);
+      const mostrarBase = () => filaBase.classList.toggle('oculto', c.material.value !== 'E');
+      c.material.addEventListener('change', mostrarBase); mostrarBase();
       const f = el('form', { onsubmit: async (ev) => {
         ev.preventDefault();
         const datos = { titulo: c.titulo.value.trim(), autor: c.autor.value.trim() || null, area: c.area.value.trim() || null };
         if (!nueva) {
+          if (o.material === 'E') datos.norma_base_id = c.base.value || null;
           const { error } = await db.from('obras').update(datos).eq('id', o.id);
           if (error) return aviso('No se pudo guardar.', true);
           cerrarModal(); aviso('Cambios guardados.'); return cargarLibros();
         }
         const material = c.material.value, codigo = proximoCodigoObra(material);
+        if (material === 'E') { if (!c.base.value) return aviso('Elegí la norma que modifica esta enmienda.', true); datos.norma_base_id = c.base.value; }
         const { data: nueva_obra, error } = await db.from('obras').insert({ ...datos, material, codigo }).select('id').single();
         if (error) return aviso('No se pudo crear la obra.', true);
         const n = Math.max(1, Math.min(50, parseInt(c.copias.value, 10) || 1));
@@ -1066,12 +1101,12 @@
         if (e2) { await db.from('obras').delete().eq('id', nueva_obra.id); return aviso('No se pudieron crear las copias.', true); }
         cerrarModal(); aviso(`Agregado ${codigo} con ${n} copia(s).`); await cargarLibros();
       } },
-        el('label', {}, 'Tipo'), c.material, el('label', {}, 'Título'), c.titulo, el('label', {}, 'Autor'), c.autor, el('label', {}, 'Área'), c.area,
+        el('label', {}, 'Tipo'), c.material, filaBase, el('label', {}, 'Título'), c.titulo, el('label', {}, 'Autor'), c.autor, el('label', {}, 'Área'), c.area,
         nueva && el('div', { class: 'dos' }, el('div', {}, el('label', {}, 'Cantidad de copias'), c.copias), el('div', {}, el('label', {}, 'Formato'), c.formato)),
         nueva && [el('label', {}, 'Origen'), c.origen],
         listaDatos('dl-areas', obras.map((x) => x.area)), listaDatos('dl-origenes', obras.flatMap((x) => x.ejemplares.map((e) => e.origen))),
         el('div', { class: 'fila', style: 'margin-top:1rem' }, el('button', { type: 'submit' }, nueva ? 'Agregar al catálogo' : 'Guardar cambios'), el('button', { type: 'button', class: 'sec', onclick: cerrarModal }, 'Cancelar')));
-      abrirModal(nueva ? 'Agregar al catálogo' : 'Editar obra', f, nueva ? 'El código se asigna solo (B, M o S + número).' : o.codigo);
+      abrirModal(nueva ? 'Agregar al catálogo' : 'Editar obra', f, nueva ? 'El código se asigna solo (B, M, S o E + número).' : o.codigo);
     }
     // Alta o edición de un ejemplar
     function formEjemplar(o, e) {
