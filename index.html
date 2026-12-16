@@ -287,6 +287,9 @@
     header.top { padding: .4rem .7rem; padding-top: calc(.4rem + env(safe-area-inset-top)); border-bottom-width: 3px; }
     .top-in { gap: .35rem .5rem; flex-wrap: nowrap; }
     #btn-tema { padding: .35rem .6rem; }
+    .top-in > .usuario, .top-in .usuario { flex-wrap: nowrap; gap: .3rem; flex: none; }
+    #btn-opciones .chev { display: none; }
+    #btn-notif { padding: .38rem .5rem; }
     .top-in > .marca { flex: 1 1 auto; min-width: 0; }
     .marca h1 { font-size: 1.05rem; white-space: nowrap; }
     #banner-vista { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; padding: .4rem .6rem; font-size: .78rem; line-height: 1.3; margin-bottom: .6rem; }
@@ -316,6 +319,19 @@
   .menu-op { position: fixed; z-index: 60; width: min(290px, calc(100vw - 16px)); background: var(--card); color: var(--texto); border: 1px solid var(--linea); border-radius: 16px; box-shadow: 0 12px 34px rgba(0,0,0,.28); padding: .4rem; }
   .menu-op .op-cab { padding: .55rem .75rem .6rem; display: flex; flex-direction: column; line-height: 1.25; }
   .menu-op .op-cab small { color: var(--suave); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; }
+  #btn-notif { position: relative; padding: .42rem .55rem; line-height: 0; display: inline-flex; align-items: center; }
+  #btn-notif svg { width: 20px; height: 20px; }
+  #btn-notif .n { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #DF2B31; color: #fff; font: 700 .68rem/18px system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--header); }
+  .panel-notif { position: fixed; z-index: 60; width: min(380px, calc(100vw - 16px)); max-height: min(70vh, 520px); overflow: auto; background: var(--card); color: var(--texto); border: 1px solid var(--linea); border-radius: 16px; box-shadow: 0 12px 34px rgba(0,0,0,.28); padding: .4rem; }
+  .panel-notif .pn-cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .7rem .4rem; font-weight: 700; }
+  .panel-notif .pn-cab button { background: none; color: var(--marca-texto); padding: .2rem .4rem; font-size: .78rem; font-weight: 600; text-transform: none; letter-spacing: 0; }
+  .panel-notif .pn-vacio { padding: 1.4rem 1rem; text-align: center; color: var(--suave); font-size: .9rem; }
+  .panel-notif .pn { display: block; width: 100%; text-align: left; background: none; color: var(--texto); padding: .6rem .7rem .6rem 1.4rem; border-radius: 10px; position: relative; text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .panel-notif .pn:hover { background: var(--sec); }
+  .panel-notif .pn b { display: block; font-size: .9rem; }
+  .panel-notif .pn span { display: block; font-size: .82rem; color: var(--suave); margin-top: .1rem; }
+  .panel-notif .pn small { display: block; font-size: .72rem; color: var(--suave); margin-top: .2rem; }
+  .panel-notif .pn.nueva::before { content: ''; position: absolute; left: .55rem; top: 1rem; width: 8px; height: 8px; border-radius: 50%; background: var(--marca); }
   .menu-op .op-t { font-size: .72rem; font-weight: 600; color: var(--suave); padding: .35rem .75rem .15rem; }
   .menu-op .op-sep { height: 1px; background: var(--linea); margin: .35rem .3rem; }
   .menu-op .op-fila { display: flex; align-items: center; gap: .7rem; width: 100%; text-align: left; background: none; color: var(--texto); padding: .55rem .75rem; border-radius: 10px; font-size: .92rem; font-weight: 500; text-transform: none; letter-spacing: 0; }
@@ -391,6 +407,7 @@
       <div class="usuario">
         <button id="btn-tema" class="sec" title="Cambiar entre modo claro y oscuro" aria-label="Cambiar tema"></button>
         <div id="usuario" class="usuario oculto">
+          <button id="btn-notif" type="button" class="sec" aria-haspopup="true" aria-expanded="false" aria-label="Notificaciones" title="Notificaciones"></button>
           <button id="btn-opciones" type="button" class="sec" aria-haspopup="true" aria-expanded="false" aria-label="Opciones"></button>
         </div>
       </div>
@@ -603,7 +620,7 @@
     // ---------- Sesión ----------
     async function mostrarSesion(session) {
       if (!session) {
-        yo = null;
+        yo = null; detenerNotifs();
         $('pantalla-app').classList.add('oculto'); $('usuario').classList.add('oculto'); $('btn-tema').classList.remove('oculto'); cerrarOpciones();
         $('pantalla-login').classList.remove('oculto');
         return;
@@ -616,6 +633,7 @@
       if (perfil.rol === 'pendiente') { mostrarError('Tu cuenta espera la aprobación de la secretaría de carrera.'); await db.auth.signOut(); return; }
       yo = perfil;
       armarOpciones();
+      iniciarNotifs();
       $('btn-tema').classList.add('oculto');
       $('usuario').classList.remove('oculto');
       $('pantalla-login').classList.add('oculto');
@@ -679,8 +697,85 @@
       };
     }
     function armarVerComo() { armarOpciones(); }
-    document.addEventListener('click', (e) => { if (!e.target.closest('#menu-op')) cerrarOpciones(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarOpciones(); });
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu-op')) cerrarOpciones(); if (!e.target.closest('#panel-notif') && !e.target.closest('#btn-notif')) cerrarNotif(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cerrarOpciones(); cerrarNotif(); } });
+
+    // ---------- Notificaciones dentro de la app ----------
+    let notifs = [], notifVistas = null, notifTimer = null, notifCanal = null;
+    const ICONO_CAMPANA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
+    function haceCuanto(iso) {
+      const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+      if (m < 1) return 'ahora';
+      if (m < 60) return `hace ${m} min`;
+      const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`;
+      const d = Math.round(h / 24); return d === 1 ? 'ayer' : `hace ${d} días`;
+    }
+    function pintarCampana() {
+      const b = $('btn-notif'); if (!b) return;
+      const sin = notifs.filter((n) => !n.leida).length;
+      b.innerHTML = ICONO_CAMPANA + (sin ? `<span class="n">${sin > 9 ? '9+' : sin}</span>` : '');
+      b.setAttribute('aria-label', sin ? `Notificaciones, ${sin} sin leer` : 'Notificaciones');
+    }
+    function cerrarNotif() {
+      const p = $('panel-notif'); if (p) p.remove();
+      const b = $('btn-notif'); if (b) b.setAttribute('aria-expanded', 'false');
+    }
+    async function cargarNotifs() {
+      if (!yo) return;
+      const { data, error } = await db.from('notificaciones').select('*').order('created_at', { ascending: false }).limit(30);
+      if (error) return;
+      notifs = data || [];
+      if (notifVistas) {
+        const nuevas = notifs.filter((n) => !n.leida && !notifVistas.has(n.id));
+        if (nuevas.length) aviso('🔔 ' + nuevas[0].titulo + (nuevas.length > 1 ? ` (+${nuevas.length - 1} más)` : ''));
+      }
+      notifVistas = new Set(notifs.map((n) => n.id));
+      pintarCampana();
+      if ($('panel-notif')) abrirNotif(true);
+    }
+    async function marcarLeidas(ids) {
+      if (!ids.length) return;
+      for (const n of notifs) if (ids.includes(n.id)) n.leida = true;
+      pintarCampana();
+      await db.from('notificaciones').update({ leida: true }).in('id', ids);
+    }
+    function abrirNotif(refrescar) {
+      const b = $('btn-notif');
+      if ($('panel-notif')) { if (!refrescar) return cerrarNotif(); $('panel-notif').remove(); }
+      cerrarOpciones();
+      const sin = notifs.filter((n) => !n.leida).map((n) => n.id);
+      const filas = [el('div', { class: 'pn-cab' }, el('span', {}, 'Notificaciones'),
+        sin.length ? el('button', { type: 'button', onclick: () => { marcarLeidas(sin).then(() => abrirNotif(true)); } }, 'Marcar todas como leídas') : null)];
+      if (!notifs.length) filas.push(el('div', { class: 'pn-vacio' }, 'Todavía no tenés notificaciones. Acá vas a ver cuándo se pide, aprueba o entrega un libro.'));
+      for (const n of notifs) {
+        filas.push(el('button', { type: 'button', class: 'pn' + (n.leida ? '' : ' nueva'), onclick: () => {
+          marcarLeidas([n.id]); cerrarNotif(); irA(esGestion() ? 'pedidos' : 'mis'); } },
+          el('b', {}, n.titulo), n.detalle ? el('span', {}, n.detalle) : null, el('small', {}, haceCuanto(n.created_at))));
+      }
+      const panel = el('div', { id: 'panel-notif', class: 'panel-notif', role: 'dialog', 'aria-label': 'Notificaciones' }, filas);
+      document.body.append(panel);
+      const r = b.getBoundingClientRect();
+      const ancho = Math.min(380, innerWidth - 16);
+      panel.style.top = (r.bottom + 8) + 'px';
+      panel.style.left = Math.min(Math.max(8, r.right - ancho), innerWidth - ancho - 8) + 'px';
+      b.setAttribute('aria-expanded', 'true');
+    }
+    function iniciarNotifs() {
+      detenerNotifs();
+      pintarCampana();
+      $('btn-notif').onclick = (ev) => { ev.stopPropagation(); abrirNotif(false); };
+      cargarNotifs();
+      notifTimer = setInterval(cargarNotifs, 60000);
+      try {
+        notifCanal = db.channel('notif-' + yo.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificaciones', filter: 'usuario_id=eq.' + yo.id }, () => cargarNotifs()).subscribe();
+      } catch (e) { /* sin tiempo real: queda la consulta cada minuto */ }
+    }
+    function detenerNotifs() {
+      clearInterval(notifTimer); notifTimer = null;
+      if (notifCanal) { try { db.removeChannel(notifCanal); } catch (e) { /* nada */ } notifCanal = null; }
+      notifs = []; notifVistas = null; cerrarNotif();
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && yo) cargarNotifs(); });
     function pintarBannerVista() {
       const b = $('banner-vista'); vaciar(b);
       const activo = yo && yo.rol === 'admin' && rolVista && ROLES[rolVista];
